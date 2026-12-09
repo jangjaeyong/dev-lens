@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🔍 DevLens
+<img src="public/icons/icon128.png" alt="DevLens Logo" width="88" height="88" />
+
+# DevLens
 
 **Chrome Side Panel 기반 올인원 프론트엔드 개발자 도구 확장 프로그램**
 
@@ -8,15 +10,31 @@
 Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 사용하세요.
 
 <p>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-34D399?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Local--Only-10B981?style=flat-square" alt="100% Local-Only" />
   <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Manifest V3" />
   <img src="https://img.shields.io/badge/Chrome-116%2B-34A853?style=flat-square" alt="Chrome 116+" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0b1120" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
   <img src="https://img.shields.io/badge/Video-WebCodecs%20MP4-F97316?style=flat-square" alt="WebCodecs MP4" />
 </p>
 
+<br />
+
+<img src="docs/screenshots/hero-showcase.png" alt="DevLens 5-Module Showcase" width="100%" />
+
 </div>
+
+---
+
+## 🔒 개인정보 보호 & 100% 로컬 전용 동작
+
+> [!IMPORTANT]
+> **DevLens는 100% 브라우저 로컬 환경에서만 동작하며, 어떠한 데이터도 외부 서버로 전송하지 않습니다.**
+
+- **외부 서버 · 텔레메트리 없음**: 네트워크 요청/응답 바디, 쿠키·스토리지, 성능 지표, 전체 화면 캡처 PNG, 액션 타임라인 및 MP4/WebM 녹화 영상은 모두 사용자의 브라우저 메모리 및 확장 프로그램 로컬 IndexedDB 내에서만 처리됩니다.
+- **명시적 사용자 제어**: 네트워크 캡처(`chrome.debugger`), 전체 화면 캡처, 액션/영상 녹화는 사용자가 직접 시작 버튼을 누른 현재 탭에서만 활성화되며, 중지하거나 탭을 닫으면 즉시 정리됩니다.
+- **비밀번호 자동 마스킹**: Recorder 탭은 `input[type="password"]` 및 비밀번호 자동완성 필드를 타임라인·JSON·Playwright/Puppeteer 코드에서 기본 마스킹 처리합니다.
 
 ---
 
@@ -37,88 +55,118 @@ Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 �
 
 ### 1. 🌐 Network — 실시간 네트워크 인스펙터 & 정적 파일 미리보기
 
-> `chrome.debugger`의 Chrome DevTools Protocol(CDP)을 활용해 요청 헤더부터 응답 바디, 정적 에셋 내용까지 실시간으로 검사합니다.
-
-- **실시간 캡처 & 로그 제어**
-  - `캡처 시작 / 중지`, `Clear`, 페이지 이동 시 로그를 유지하는 `Preserve` 옵션 지원
-- **강력한 검색 & 9종 리소스 필터**
-  - URL, HTTP Method(`GET`/`POST`), 상태 코드(`404`, `4xx`, `5xx`), 쿼리 파라미터·바디 텍스트 실시간 검색
-  - `All`, `Fetch/XHR`, `Doc`, `JS`, `CSS`, `Img`, `Media`, `Font`, `Other` 카테고리 필터 및 카운트 배지
-- **상세 인스펙터 5개 탭 (`General` · `Headers` · `Payload` · `Preview` · `Response`)**
-  - 요청/응답 헤더 접기·복사, Query String / Form / JSON 요청 바디 파싱
-  - JSON 응답 자동 포맷팅 및 인터랙티브 **JSON 트리 뷰어**
-- **🖼️ 정적 파일 미리보기 (`Preview` 탭)**
-  - **이미지 / SVG**: 체커보드 배경, 확대/축소, 원본 해상도 확인
-  - **JS / CSS / HTML / JSON**: 구문 강조(Syntax Highlighting), **Pretty-print(줄바꿈 정렬)**, 파일 내 텍스트 검색, CSS 인라인 **컬러 스와치**
-  - **폰트 / 오디오 / 비디오**: 브라우저 내장 미리보기 및 캐시/URL 폴백 로딩
+<table>
+  <tr>
+    <td width="56%" valign="top">
+      <p><code>chrome.debugger</code>의 Chrome DevTools Protocol(CDP)을 활용해 요청 헤더부터 응답 바디, 정적 에셋 내용까지 실시간으로 검사합니다.</p>
+      <ul>
+        <li><strong>실시간 캡처 & 로그 제어</strong>: <code>캡처 시작 / 중지</code>, <code>Clear</code>, 페이지 이동 시 로그를 유지하는 <code>Preserve</code> 옵션 지원</li>
+        <li><strong>강력한 검색 & 9종 리소스 필터</strong>: URL, HTTP Method(<code>GET</code>/<code>POST</code>), 상태 코드(<code>404</code>, <code>4xx</code>, <code>5xx</code>), 쿼리 파라미터·바디 검색 및 <code>All</code> / <code>Fetch/XHR</code> / <code>Doc</code> / <code>JS</code> / <code>CSS</code> / <code>Img</code> / <code>Media</code> / <code>Font</code> / <code>Other</code> 필터</li>
+        <li><strong>상세 인스펙터 5개 탭</strong>: <code>General</code> · <code>Headers</code> · <code>Payload</code> · <code>Preview</code> · <code>Response</code> + JSON 자동 포맷팅 & 인터랙티브 트리 뷰어</li>
+        <li><strong>🖼️ 정적 파일 미리보기 (<code>Preview</code>)</strong>:
+          <ul>
+            <li><strong>이미지 / SVG</strong>: 체커보드 배경, 줌, 원본 해상도 확인</li>
+            <li><strong>JS / CSS / HTML / JSON</strong>: 구문 강조(Syntax Highlighting), Pretty-print, 파일 내 검색, CSS 인라인 <strong>컬러 스와치</strong></li>
+            <li><strong>폰트 / 미디어</strong>: 브라우저 내장 미리보기 및 캐시/URL 폴백 로딩</li>
+          </ul>
+        </li>
+      </ul>
+    </td>
+    <td width="44%" align="center" valign="middle">
+      <img src="docs/screenshots/01-network.png" alt="DevLens Network Tab & Static Asset Preview" width="340" />
+    </td>
+  </tr>
+</table>
 
 ---
 
 ### 2. 🗄️ Storage — 쿠키 & 웹 스토리지 관리
 
-> 현재 탭의 Origin 기준으로 브라우저 저장소 데이터를 한곳에서 조회하고 즉시 편집합니다.
-
-- **3개 저장소 서브 탭**: `Cookies`, `Local Storage`, `Session Storage`
-- **통합 검색 & 용량 표시**: 키/값 실시간 필터링, 저장소별 항목 개수 및 바이트 크기 표시
-- **즉시 CRUD & 동기화**
-  - 항목 추가, 인라인 수정, 개별 삭제, 확인 절차가 포함된 전체 초기화(`Clear All`)
-  - **쿠키 세부 속성 관리**: `Domain`, `Path`, `Expires/Max-Age`, `Secure`, `HttpOnly`, `SameSite` 편집 지원
+<table>
+  <tr>
+    <td width="56%" valign="top">
+      <p>현재 탭의 Origin 기준으로 브라우저 저장소 데이터를 한곳에서 조회하고 즉시 편집합니다.</p>
+      <ul>
+        <li><strong>3개 저장소 서브 탭</strong>: <code>Cookies</code>, <code>Local Storage</code>, <code>Session Storage</code></li>
+        <li><strong>통합 검색 & 용량 표시</strong>: 키/값/도메인/경로 실시간 필터링, 항목 수 및 바이트 크기 표시</li>
+        <li><strong>즉시 CRUD & 동기화</strong>: 항목 추가, 인라인 수정, 원클릭 복사, 개별 삭제, 확인 절차가 포함된 전체 초기화(<code>Clear All</code>)</li>
+        <li><strong>쿠키 세부 속성 관리</strong>: <code>Domain</code>, <code>Path</code>, 만료 시각(<code>Expires</code> / <code>Session</code>), <code>Secure</code>, <code>HttpOnly</code>, <code>SameSite</code> 편집 지원</li>
+      </ul>
+    </td>
+    <td width="44%" align="center" valign="middle">
+      <img src="docs/screenshots/02-storage.png" alt="DevLens Storage Tab" width="340" />
+    </td>
+  </tr>
+</table>
 
 ---
 
 ### 3. ⚡ Performance — 페이지 성능 및 리소스 분석
 
-> 현재 페이지의 로딩 병목 구간과 Core Web Vitals 지표를 직관적인 카드와 워터폴 차트로 진단합니다.
-
-- **핵심 로딩 지표 (KPI 카드 & 등급 표시)**
-  - **TTFB** (Time to First Byte), **FCP** (First Contentful Paint), **LCP** (Largest Contentful Paint + 대상 요소 표시), **DCL** (DOMContentLoaded), **Load Time**
-  - 지표별 `양호 / 주의 / 개선 필요` 임계값 기준 컬러 바 시각화
-- **Navigation Timing 구간 워터폴**
-  - `Redirect` → `DNS` → `TCP` → `TLS` → `TTFB 대기` → `응답 수신` → `DOM 처리` → `Load 이벤트` 구간별 소요 시간 비율 표시
-  - Navigation Type(`Navigate`, `Reload` 등) 및 프로토콜(`h2`, `h3` 등) 뱃지 표시
-- **리소스 요약 & 느린 리소스 분석**
-  - 리소스 유형별 요청 수·전송 크기 집계 및 로딩이 가장 느린 리소스 목록 확장 검사
-- **원클릭 재측정**: `새로고침 후 재측정` 및 **캐시 무시(Hard Reload)** 옵션 지원
+<table>
+  <tr>
+    <td width="56%" valign="top">
+      <p>현재 페이지의 로딩 병목 구간과 Core Web Vitals 지표를 직관적인 카드와 워터폴 차트로 진단합니다.</p>
+      <ul>
+        <li><strong>핵심 로딩 지표 (KPI 카드 & 등급 표시)</strong>: <strong>TTFB</strong>, <strong>FCP</strong>, <strong>LCP</strong>(대상 요소 표시), <strong>DCL</strong>(DOMContentLoaded), <strong>Load Time</strong>의 <code>양호 / 주의 / 개선 필요</code> 시각화</li>
+        <li><strong>Navigation Timing 구간 워터폴</strong>: <code>Redirect</code> → <code>DNS</code> → <code>TCP</code> → <code>TLS</code> → <code>TTFB 대기</code> → <code>응답 수신</code> → <code>DOM 처리</code> → <code>Load 이벤트</code> 구간별 소요 시간 및 프로토콜(<code>h2</code>/<code>h3</code>) 표시</li>
+        <li><strong>리소스 요약 & 느린 리소스 TOP 10</strong>: 리소스 유형별 요청 수·전송 크기 집계 및 가장 느린 리소스 상세 확인</li>
+        <li><strong>원클릭 재측정</strong>: <code>새로고침 후 재측정</code> 및 <strong>캐시 무시(Hard Reload)</strong> 옵션 지원</li>
+      </ul>
+    </td>
+    <td width="44%" align="center" valign="middle">
+      <img src="docs/screenshots/03-performance.png" alt="DevLens Performance Tab" width="340" />
+    </td>
+  </tr>
+</table>
 
 ---
 
 ### 4. 📸 Capture — 전체 페이지(Full-page) 고해상도 캡처
 
-> 스크롤이 긴 웹페이지도 잘림이나 고정 헤더 중복 없이 하나의 선명한 고해상도 PNG로 저장합니다.
-
-- **전체 화면 캡처 & 현재 화면 캡처**
-  - 페이지 맨 위부터 끝까지 자동 스크롤하며 영역별 캡처 후 **Offscreen Canvas**에서 고해상도(DPR 유지) 단일 PNG로 병합
-  - 현재 뷰포트만 즉시 찍는 `현재 화면만` 모드 지원
-- **고정 헤더(`fixed` / `sticky`) 중복 방지**
-  - `position: fixed` 헤더는 첫 화면에만 유지하고 이후 영역에서 임시 숨김 처리
-  - `position: sticky` 요소는 중복 렌더링되지 않도록 임시 조정 후 캡처 완료·취소 시 페이지 원래 상태로 완벽 복원
-- **미리보기 & 다운로드 워크스페이스**
-  - 실시간 진행률(준비 → 분할 캡처 → 복원 → 병합) 표시 및 중간 취소 지원
-  - `폭 맞춤`, `100%`, `− / +` 줌 컨트롤, 새 탭 크게 보기, 원클릭 PNG 다운로드
+<table>
+  <tr>
+    <td width="56%" valign="top">
+      <p>스크롤이 긴 웹페이지도 잘림이나 고정 헤더 중복 없이 하나의 선명한 고해상도 PNG로 저장합니다.</p>
+      <ul>
+        <li><strong>전체 화면 & 현재 화면 캡처</strong>: 맨 위부터 끝까지 자동 스크롤 분할 캡처 후 <strong>Offscreen Canvas</strong>에서 고해상도(DPR 유지) 단일 PNG로 병합</li>
+        <li><strong>고정 헤더(<code>fixed</code> / <code>sticky</code>) 중복 방지</strong>: <code>position: fixed</code> 헤더는 첫 화면에만 유지하고 이후 영역에서 임시 숨김 처리하며, <code>sticky</code> 요소도 자동 조정 후 캡처 완료·취소 시 페이지 원상 복원</li>
+        <li><strong>실시간 진행률 & 취소</strong>: 준비 → 분할 캡처 → 복원 → 병합 단계별 진행률 표시 및 중간 취소 지원</li>
+        <li><strong>미리보기 워크스페이스</strong>: <code>폭 맞춤</code>, <code>100%</code>, <code>− / +</code> 줌 컨트롤, 해상도·DPR·병합 영역 수 배지, 새 탭 열기 및 PNG 다운로드</li>
+      </ul>
+    </td>
+    <td width="44%" align="center" valign="middle">
+      <img src="docs/screenshots/04-capture.png" alt="DevLens Full-Page Capture Tab" width="340" />
+    </td>
+  </tr>
+</table>
 
 ---
 
-### 5. 🎬 Recorder — 액션 녹화 · 즉시 재생 · MP4 영상 공유 · 테스트 코드 내보내기
+### 5. 🎬 Recorder — 액션 녹화 · 즉시 재생 · MP4 영상 공유 · 테스트 코드 생성
 
-> 사용자 시나리오를 타임라인으로 기록하고, 브라우저에서 바로 재현하거나 팀원 공유용 **MP4 동영상** 및 **E2E 테스트 코드**로 내보냅니다.
-
-- **녹화 제어 & 이벤트 타임라인**
-  - `녹화 시작` / `일시정지` / `재개` / `정지` 제어 및 실시간 경과 타이머
-  - **클릭(Click)**: 안정적인 CSS Selector 자동 생성, 요소 텍스트, 클릭 좌표 기록
-  - **입력/변경(Input / Change)**: 입력 필드 Selector·값 기록 (**비밀번호 필드 자동 마스킹 옵션** 제공)
-  - **이동/스크롤(Navigation / Scroll)**: URL 이동, SPA 라우팅, 해시 변경, 스크롤 위치 디바운스 기록
-  - 타임라인 검색, 이벤트 타입 필터, 개별 스텝 삭제 지원
-- **▶ 브라우저 즉시 재생 (In-browser Replay)**
-  - 기록된 액션 시퀀스를 현재 탭에서 `0.5x / 1x / 2x` 배속으로 자동 재실행
-  - 재생 진행률 바와 스텝별 성공/경고/실패 상태를 실시간으로 하이라이트
-- **🎥 화면 영상 녹화 및 공유 (`.mp4` 권장 / `.webm`)**
-  - **표준 FastStart MP4 (H.264)**: WebCodecs `VideoEncoder` + `mp4-muxer`(`ftyp → moov → mdat`)로 비단편화 표준 MP4를 생성하여 DevLens 내부, **Windows 기본 미디어 플레이어**, macOS QuickTime, 모바일, Slack 등 어디서나 바로 재생
-  - **짝수 해상도 정규화 & 2프레임 자가 검증**: Side Panel로 인한 홀수 탭 해상도를 자동 짝수화하고, 녹화 전 2프레임 왕복 검증을 거쳐 GPU 호환성 문제 시 Chrome 내장 OpenH264 소프트웨어 인코더로 자동 폴백
-  - **WebM 포맷 지원**: EBML `Duration` 메타데이터 자동 보정 포함
-  - DevLens 내부 플레이어 즉시 재생, 해상도/길이/크기/코덱 표시, 새 탭 보기 및 파일 다운로드
-- **📤 코드 & JSON 내보내기**
-  - 기록된 액션 시퀀스 **JSON** 복사 및 다운로드
-  - 실행 가능한 **Playwright** / **Puppeteer** 테스트 코드 자동 변환, 클립보드 복사 및 `.spec.js` 다운로드
+<table>
+  <tr>
+    <td width="56%" valign="top">
+      <p>사용자 시나리오를 타임라인으로 기록하고, 브라우저에서 바로 재현하거나 팀원 공유용 <strong>MP4 동영상</strong> 및 <strong>E2E 테스트 코드</strong>로 내보냅니다.</p>
+      <ul>
+        <li><strong>녹화 제어 & DOM 타임라인</strong>: 시작 / 일시정지 / 재개 / 정지 제어, 클릭(CSS Selector·텍스트·좌표), 입력/변경(<strong>비밀번호 자동 마스킹</strong>), URL/SPA 이동, 스크롤 기록 및 필터 검색</li>
+        <li><strong>▶ 브라우저 즉시 재생</strong>: 기록된 액션을 현재 탭에서 <code>0.5x / 1x / 2x</code> 배속으로 자동 재현하며 스텝별 성공·경고·실패 하이라이트</li>
+        <li><strong>🎥 화면 영상 녹화 (<code>.mp4</code> 권장 / <code>.webm</code>)</strong>:
+          <ul>
+            <li><strong>표준 FastStart MP4 (H.264)</strong>: WebCodecs <code>VideoEncoder</code> + <code>mp4-muxer</code>(<code>ftyp → moov → mdat</code>)로 <strong>Windows 기본 미디어 플레이어</strong>·Chrome·Mac·모바일·Slack 호환</li>
+            <li><strong>짝수 해상도 정규화 & 2프레임 자가 검증</strong>: 홀수 탭 해상도를 자동 짝수화하고, GPU 이슈 시 Chrome 내장 OpenH264 소프트웨어 인코더로 자동 폴백</li>
+            <li><strong>WebM</strong>: EBML <code>Duration</code> 메타데이터 자동 보정 포함</li>
+          </ul>
+        </li>
+        <li><strong>📤 코드 & JSON 내보내기</strong>: <strong>Playwright</strong> / <strong>Puppeteer</strong> 테스트 코드 및 JSON 복사·<code>.spec.js</code> 다운로드</li>
+      </ul>
+    </td>
+    <td width="44%" align="center" valign="middle">
+      <img src="docs/screenshots/05-recorder.png" alt="DevLens Action & Video Recorder Tab" width="340" />
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -167,8 +215,12 @@ flowchart LR
 
 ```text
 dev-lens/
+├── LICENSE                        # MIT License
+├── README.md                      # 프로젝트 문서
+├── docs/screenshots/              # README 기능별 실제 UI 스크린샷
 ├── public/
-│   └── manifest.json              # Chrome Manifest V3 매니페스트 & 권한 설정
+│   ├── manifest.json              # Chrome Manifest V3 매니페스트 & 권한 설정
+│   └── icons/                     # 확장 프로그램 아이콘 (16 / 32 / 48 / 128px)
 ├── sidepanel.html                 # Side Panel 및 분리 창 엔트리 HTML
 ├── offscreen.html                 # 전체 화면 캡처 병합용 Offscreen Document HTML
 ├── vite.config.ts                 # Side Panel / Background / Offscreen 빌드 설정
@@ -245,6 +297,8 @@ npm run build
 
 ## 🔐 Chrome Manifest V3 권한 안내
 
+모든 권한은 사용자가 요청한 로컬 디버깅 기능 수행 목적으로만 사용되며 외부 전송은 일체 없습니다.
+
 | 권한 | 사용 목적 |
 | :--- | :--- |
 | `sidePanel` | 브라우저 오른쪽 Side Panel UI 표시 및 재도킹(`chrome.sidePanel.open`) |
@@ -264,3 +318,9 @@ npm run build
 - **브라우저 보호 페이지 제한**: `chrome://`, `edge://`, 새 탭(`chrome://newtab`), Chrome Web Store 등 Chrome 보안 정책상 스크립트 주입이 차단된 페이지에서는 `Restricted` 상태로 표시되며 일반 `http://` 또는 `https://` 웹페이지에서 모든 기능을 사용할 수 있습니다.
 - **Network 캡처 안내**: Network 캡처를 활성화하면 Chrome 보안 정책에 따라 탭 상단에 *"DevLens이(가) 이 브라우저를 디버깅하기 시작했습니다"* 알림 배너가 표시되며, 캡처를 중지하면 즉시 해제됩니다.
 - **화면 녹화 팁**: 툴바 아이콘으로 DevLens를 연 탭에서는 `tabCapture`로 별도 팝업 없이 즉시 녹화가 시작되며, 다른 탭으로 이동한 경우 Chrome 기본 화면/탭 선택 창으로 자연스럽게 전환됩니다.
+
+---
+
+## 📄 라이선스
+
+이 프로젝트는 **[MIT License](./LICENSE)**에 따라 자유롭게 사용·수정·배포할 수 있습니다.

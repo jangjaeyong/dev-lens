@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "license": "MIT",
+  "author": "Jaeyong Jang <jang8584@gmail.com>",
+  "homepage": "https://github.com/jangjaeyong/dev-lens#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jangjaeyong/dev-lens.git"
+  },
   "description": "DevLens - Manifest V3 Chrome Side Panel Extension",
   "scripts": {
     "dev": "vite",
