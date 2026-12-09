@@ -1,0 +1,249 @@
+import { useState } from 'react';
+import type { NetworkResourceCategory } from '@shared/types/network';
+import type { TabContext } from '@shared/types/tab';
+import type { useNetworkInspector } from '../../hooks/useNetworkInspector';
+import { NetworkDetailPanel } from './NetworkDetailPanel';
+import { NetworkRequestList } from './NetworkRequestList';
+
+type NetworkInspectorState = ReturnType<typeof useNetworkInspector>;
+
+interface NetworkPanelProps {
+  activeTab: TabContext | null;
+  connected: boolean;
+  inspector: NetworkInspectorState;
+}
+
+const RESOURCE_FILTERS: Array<{
+  id: NetworkResourceCategory;
+  label: string;
+}> = [
+  { id: 'all', label: 'All' },
+  { id: 'fetch-xhr', label: 'Fetch/XHR' },
+  { id: 'document', label: 'Doc' },
+  { id: 'js', label: 'JS' },
+  { id: 'css', label: 'CSS' },
+  { id: 'img', label: 'Img' },
+  { id: 'media', label: 'Media' },
+  { id: 'font', label: 'Font' },
+  { id: 'other', label: 'Other' },
+];
+
+export function NetworkPanel({
+  activeTab,
+  connected,
+  inspector,
+}: NetworkPanelProps) {
+  const [detailExpanded, setDetailExpanded] = useState(false);
+
+  const {
+    requests,
+    filteredRequests,
+    categoryCounts,
+    capturing,
+    isToggling,
+    preserveLog,
+    setPreserveLog,
+    captureError,
+    statusNotice,
+    searchQuery,
+    setSearchQuery,
+    resourceFilter,
+    setResourceFilter,
+    selectedRequest,
+    selectedRequestId,
+    setSelectedRequestId,
+    selectedResponseBody,
+    isLoadingBody,
+    startCapture,
+    stopCapture,
+    clearRequests,
+    reloadResponseBody,
+  } = inspector;
+
+  const isInspectable = Boolean(activeTab?.isInspectable);
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 || resourceFilter !== 'all';
+
+  const handleCloseDetail = () => {
+    setSelectedRequestId(null);
+    setDetailExpanded(false);
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setResourceFilter('all');
+  };
+
+  return (
+    <div className="net-panel">
+      {/* Top Toolbar: Capture toggle, Clear, Preserve log, Count */}
+      <div className="net-toolbar">
+        <div className="net-toolbar-left">
+          <button
+            type="button"
+            className={`net-capture-btn ${capturing ? 'is-capturing' : ''}`}
+            disabled={!connected || !isInspectable || isToggling}
+            onClick={() => void (capturing ? stopCapture() : startCapture())}
+            title={
+              capturing
+                ? '네트워크 캡처 중지 (chrome.debugger 분리)'
+                : '네트워크 캡처 시작 (chrome.debugger 연결)'
+            }
+          >
+            <span className={`rec-dot ${capturing ? 'live' : ''}`} />
+            <span>{capturing ? '캡처 중' : '캡처 시작'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="net-tool-btn"
+            onClick={() => void clearRequests()}
+            disabled={requests.length === 0}
+            title="요청 목록 초기화 (Clear)"
+          >
+            Clear
+          </button>
+
+          <label
+            className="net-preserve-toggle"
+            title="체크 해제 시 페이지 새로고침/이동 시 목록을 자동으로 초기화합니다"
+          >
+            <input
+              type="checkbox"
+              checked={preserveLog}
+              onChange={(e) => setPreserveLog(e.target.checked)}
+            />
+            <span>Preserve</span>
+          </label>
+        </div>
+
+        <span
+          className="net-count-summary"
+          title="필터링된 요청 수 / 전체 캡처된 요청 수"
+        >
+          {hasActiveFilter
+            ? `${filteredRequests.length} / ${requests.length}`
+            : `${requests.length} req`}
+        </span>
+      </div>
+
+      {/* Search & Filter Bar */}
+      <div className="net-filter-bar">
+        <div className="net-search-wrap">
+          <span className="net-search-icon" aria-hidden="true">
+            ⌕
+          </span>
+          <input
+            type="text"
+            className="net-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && searchQuery) {
+                e.stopPropagation();
+                setSearchQuery('');
+              }
+            }}
+            placeholder="URL, Method(POST), Status(404/4xx), 파라미터·바디 검색..."
+            aria-label="Filter network requests"
+            spellCheck={false}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="net-search-clear"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search query"
+              title="검색어 지우기"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <div
+          className="net-type-pills"
+          role="group"
+          aria-label="Resource type filter"
+        >
+          {RESOURCE_FILTERS.map((f) => {
+            const count = categoryCounts[f.id];
+            const active = resourceFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                className={`type-pill ${active ? 'active' : ''}`}
+                onClick={() => setResourceFilter(f.id)}
+              >
+                <span>{f.label}</span>
+                {count > 0 && f.id !== 'all' && (
+                  <span className="type-pill-count">{count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Error / Status Banner */}
+      {captureError && (
+        <div className="net-banner banner-error" role="alert">
+          <span className="net-banner-text">{captureError}</span>
+          <button
+            type="button"
+            className="net-banner-retry"
+            onClick={() => void startCapture()}
+            disabled={isToggling}
+          >
+            다시 시도
+          </button>
+        </div>
+      )}
+
+      {!captureError && statusNotice && (
+        <div className="net-banner banner-info" role="status">
+          <span className="net-banner-text">{statusNotice}</span>
+        </div>
+      )}
+
+      {/* Split View: Request List + Detail Inspector */}
+      <div
+        className={`net-workspace ${
+          selectedRequest
+            ? detailExpanded
+              ? 'detail-only'
+              : 'split-open'
+            : ''
+        }`}
+      >
+        {!detailExpanded && (
+          <div className="net-list-pane">
+            <NetworkRequestList
+              requests={filteredRequests}
+              totalCount={requests.length}
+              selectedRequestId={selectedRequestId}
+              capturing={capturing}
+              isInspectable={isInspectable}
+              hasActiveFilter={hasActiveFilter}
+              onSelect={setSelectedRequestId}
+              onResetFilters={handleResetFilters}
+            />
+          </div>
+        )}
+
+        {selectedRequest && (
+          <NetworkDetailPanel
+            request={selectedRequest}
+            responseBody={selectedResponseBody}
+            isLoadingBody={isLoadingBody}
+            expanded={detailExpanded}
+            onToggleExpand={() => setDetailExpanded((v) => !v)}
+            onClose={handleCloseDetail}
+            onReloadBody={reloadResponseBody}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

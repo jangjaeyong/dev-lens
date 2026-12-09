@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "DevLens",
+  "version": "0.1.0",
+  "description": "Chrome Side Panel DevTools companion for Network, Storage, Performance, Full-Page Screenshot, and User Action Recording.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Open DevLens Side Panel"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": [
+    "sidePanel",
+    "tabs",
+    "activeTab",
+    "scripting",
+    "debugger",
+    "cookies",
+    "storage",
+    "offscreen",
+    "tabCapture"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ]
+}
