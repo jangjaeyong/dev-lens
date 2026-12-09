@@ -1,15 +1,19 @@
 import type { TabContext } from '@shared/types/tab';
+import { buildPerformanceAuditPrompt } from '@shared/utils/aiPrompts';
+import type { useAiAssistant } from '../../hooks/useAiAssistant';
 import type { usePerformanceInspector } from '../../hooks/usePerformanceInspector';
 import { CoreMetricsSection } from './CoreMetricsSection';
 import { NavigationTimeline } from './NavigationTimeline';
 import { ResourceSummarySection } from './ResourceSummarySection';
 
 type PerformanceInspectorState = ReturnType<typeof usePerformanceInspector>;
+type AiAssistantState = ReturnType<typeof useAiAssistant>;
 
 interface PerformancePanelProps {
   activeTab: TabContext | null;
   connected: boolean;
   inspector: PerformanceInspectorState;
+  ai: AiAssistantState;
 }
 
 function formatClockTime(ts?: number): string {
@@ -21,6 +25,7 @@ export function PerformancePanel({
   activeTab,
   connected,
   inspector,
+  ai,
 }: PerformancePanelProps) {
   const {
     snapshot,
@@ -77,6 +82,25 @@ export function PerformancePanel({
             />
             <span>캐시 무시</span>
           </label>
+
+          {snapshot && (
+            <button
+              type="button"
+              className="ai-trigger-btn"
+              disabled={busy}
+              onClick={() => {
+                const built = buildPerformanceAuditPrompt(
+                  snapshot,
+                  ai.promptOptions,
+                );
+                void ai.runBuiltPrompt(built);
+              }}
+              title="현재 측정된 Core Web Vitals, Navigation Timing, 느린 리소스를 AI로 분석해 최적화 방안을 제안합니다"
+            >
+              <span aria-hidden="true">✦</span>
+              <span>AI 최적화</span>
+            </button>
+          )}
         </div>
 
         <span className="perf-time-meta" title="마지막 성능 측정 시각">

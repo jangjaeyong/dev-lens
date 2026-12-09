@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
+import type { NetworkRequestRecord } from '@shared/types/network';
 import type { RecorderFilterType, ReplaySpeed } from '@shared/types/recorder';
 import type { TabContext } from '@shared/types/tab';
+import {
+  buildRecorderBugReportPrompt,
+  buildRecorderEnhanceE2ePrompt,
+} from '@shared/utils/aiPrompts';
 import { formatClockTimer } from '@shared/utils/recorderExporter';
 import type { useActionRecorder } from '../../hooks/useActionRecorder';
+import type { useAiAssistant } from '../../hooks/useAiAssistant';
 import { RecorderExportView } from './RecorderExportView';
 import { RecorderTimelineItem } from './RecorderTimelineItem';
 import { RecorderVideoView } from './RecorderVideoView';
 
 type ActionRecorderState = ReturnType<typeof useActionRecorder>;
+type AiAssistantState = ReturnType<typeof useAiAssistant>;
 
 interface RecorderPanelProps {
   activeTab: TabContext | null;
   connected: boolean;
   recorder: ActionRecorderState;
+  networkRequests: NetworkRequestRecord[];
+  ai: AiAssistantState;
 }
 
 type RecorderSubTab = 'timeline' | 'video' | 'export';
@@ -34,6 +43,8 @@ export function RecorderPanel({
   activeTab,
   connected,
   recorder,
+  networkRequests,
+  ai,
 }: RecorderPanelProps) {
   const [subTab, setSubTab] = useState<RecorderSubTab>('timeline');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -150,6 +161,28 @@ export function RecorderPanel({
     void startReplay();
   };
 
+  const handleAiEnhanceE2e = () => {
+    if (actions.length === 0) return;
+    const built = buildRecorderEnhanceE2ePrompt(
+      actions,
+      exportFramework,
+      generatedCode,
+      ai.promptOptions,
+    );
+    void ai.runBuiltPrompt(built);
+  };
+
+  const handleAiBugReport = () => {
+    if (actions.length === 0) return;
+    const built = buildRecorderBugReportPrompt(
+      actions,
+      networkRequests,
+      activeTab,
+      ai.promptOptions,
+    );
+    void ai.runBuiltPrompt(built);
+  };
+
   const replayProgressPct =
     replayState && replayState.totalSteps > 0
       ? Math.round(
@@ -246,6 +279,36 @@ export function RecorderPanel({
             title="기록된 타임라인 액션 목록을 모두 비웁니다"
           >
             Clear
+          </button>
+
+          <button
+            type="button"
+            className="ai-trigger-btn"
+            disabled={isBusy || isActiveSession || actions.length === 0}
+            onClick={handleAiEnhanceE2e}
+            title={
+              actions.length === 0
+                ? '먼저 액션을 녹화하면 Playwright/Puppeteer 테스트 코드를 AI로 고도화할 수 있습니다'
+                : 'AI로 셀렉터를 안정화하고 expect() 검증 구문을 추가한 실무형 E2E 코드로 고도화합니다'
+            }
+          >
+            <span aria-hidden="true">✦</span>
+            <span>E2E 고도화</span>
+          </button>
+
+          <button
+            type="button"
+            className="ai-trigger-btn"
+            disabled={isBusy || isActiveSession || actions.length === 0}
+            onClick={handleAiBugReport}
+            title={
+              actions.length === 0
+                ? '먼저 액션을 녹화하면 재현 절차와 네트워크 오류를 묶어 QA 버그 리포트를 생성할 수 있습니다'
+                : '녹화된 액션과 같은 탭의 네트워크 오류 로그를 결합해 Jira/GitHub용 버그 리포트를 생성합니다'
+            }
+          >
+            <span aria-hidden="true">✦</span>
+            <span>버그 리포트</span>
           </button>
         </div>
 
@@ -676,6 +739,24 @@ export function RecorderPanel({
                   <>
                     <button
                       type="button"
+                      className="ai-trigger-btn"
+                      onClick={handleAiEnhanceE2e}
+                      title="AI로 셀렉터를 안정화하고 검증(expect) 구문을 추가한 실무형 테스트 코드로 고도화합니다"
+                    >
+                      <span aria-hidden="true">✦</span>
+                      <span>E2E</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="ai-trigger-btn"
+                      onClick={handleAiBugReport}
+                      title="녹화된 액션과 같은 탭의 네트워크 오류를 종합해 QA 버그 리포트를 자동 생성합니다"
+                    >
+                      <span aria-hidden="true">✦</span>
+                      <span>버그 리포트</span>
+                    </button>
+                    <button
+                      type="button"
                       className="net-tool-btn"
                       onClick={downloadJson}
                       title="기록된 액션 시퀀스를 JSON 파일로 다운로드합니다"
@@ -741,6 +822,8 @@ export function RecorderPanel({
           onCopy={(mode) => void copyGeneratedCode(mode)}
           onDownloadSpec={downloadSpecFile}
           onDownloadJson={downloadJson}
+          onAiEnhanceE2e={handleAiEnhanceE2e}
+          onAiBugReport={handleAiBugReport}
         />
       )}
     </div>

@@ -30,6 +30,8 @@ interface NetworkDetailPanelProps {
   onToggleExpand: () => void;
   onClose: () => void;
   onReloadBody: () => void;
+  onAiDiagnose?: () => void;
+  onAiGenerateTypes?: () => void;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -63,6 +65,8 @@ export function NetworkDetailPanel({
   onToggleExpand,
   onClose,
   onReloadBody,
+  onAiDiagnose,
+  onAiGenerateTypes,
 }: NetworkDetailPanelProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('general');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -642,6 +646,43 @@ export function NetworkDetailPanel({
           </span>
         </div>
         <div className="net-detail-controls">
+          {onAiDiagnose && (
+            <button
+              type="button"
+              className={`ai-trigger-btn ${
+                request.state === 'failed' ||
+                (request.status !== undefined && request.status >= 400)
+                  ? 'ai-trigger-alert'
+                  : ''
+              }`}
+              onClick={onAiDiagnose}
+              title={
+                request.state === 'failed' ||
+                (request.status !== undefined && request.status >= 400)
+                  ? 'AI로 이 실패/오류 요청의 원인과 해결 방법을 진단합니다'
+                  : 'AI로 이 HTTP 요청·응답의 구조, 캐싱 및 개선점을 분석합니다'
+              }
+            >
+              <span aria-hidden="true">✦</span>
+              <span>
+                {request.state === 'failed' ||
+                (request.status !== undefined && request.status >= 400)
+                  ? '에러 진단'
+                  : 'AI 분석'}
+              </span>
+            </button>
+          )}
+          {onAiGenerateTypes && responseJson && (
+            <button
+              type="button"
+              className="ai-trigger-btn"
+              onClick={onAiGenerateTypes}
+              title="JSON 응답을 기반으로 TypeScript 인터페이스, Zod 스키마, Mock 데이터를 생성합니다"
+            >
+              <span aria-hidden="true">✦</span>
+              <span>TS/Zod</span>
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"

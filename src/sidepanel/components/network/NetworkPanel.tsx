@@ -1,16 +1,24 @@
 import { useState } from 'react';
 import type { NetworkResourceCategory } from '@shared/types/network';
 import type { TabContext } from '@shared/types/tab';
+import {
+  buildNetworkDiagnosePrompt,
+  buildNetworkOverviewPrompt,
+  buildNetworkTsTypesPrompt,
+} from '@shared/utils/aiPrompts';
+import type { useAiAssistant } from '../../hooks/useAiAssistant';
 import type { useNetworkInspector } from '../../hooks/useNetworkInspector';
 import { NetworkDetailPanel } from './NetworkDetailPanel';
 import { NetworkRequestList } from './NetworkRequestList';
 
 type NetworkInspectorState = ReturnType<typeof useNetworkInspector>;
+type AiAssistantState = ReturnType<typeof useAiAssistant>;
 
 interface NetworkPanelProps {
   activeTab: TabContext | null;
   connected: boolean;
   inspector: NetworkInspectorState;
+  ai: AiAssistantState;
 }
 
 const RESOURCE_FILTERS: Array<{
@@ -32,6 +40,7 @@ export function NetworkPanel({
   activeTab,
   connected,
   inspector,
+  ai,
 }: NetworkPanelProps) {
   const [detailExpanded, setDetailExpanded] = useState(false);
 
@@ -63,6 +72,28 @@ export function NetworkPanel({
   const isInspectable = Boolean(activeTab?.isInspectable);
   const hasActiveFilter =
     searchQuery.trim().length > 0 || resourceFilter !== 'all';
+  const failedRequestCount = requests.filter(
+    (r) => r.state === 'failed' || (r.status !== undefined && r.status >= 400),
+  ).length;
+
+  const handleToolbarAiDiagnose = () => {
+    if (selectedRequest) {
+      const built = buildNetworkDiagnosePrompt(
+        selectedRequest,
+        selectedResponseBody,
+        ai.promptOptions,
+      );
+      void ai.runBuiltPrompt(built);
+      return;
+    }
+    if (requests.length === 0) return;
+    const built = buildNetworkOverviewPrompt(
+      requests,
+      activeTab,
+      ai.promptOptions,
+    );
+    void ai.runBuiltPrompt(built);
+  };
 
   const handleCloseDetail = () => {
     setSelectedRequestId(null);
@@ -115,6 +146,29 @@ export function NetworkPanel({
             />
             <span>Preserve</span>
           </label>
+
+          <button
+            type="button"
+            className={`ai-trigger-btn ${failedRequestCount > 0 ? 'ai-trigger-alert' : ''}`}
+            disabled={requests.length === 0}
+            onClick={handleToolbarAiDiagnose}
+            title={
+              requests.length === 0
+                ? '먼저 네트워크 요청을 캡처하면 AI 분석을 실행할 수 있습니다'
+                : selectedRequest
+                  ? '현재 선택한 요청을 AI로 상세 진단합니다 (JSON 응답은 상세 패널에서 TS/Zod 생성 가능)'
+                  : '캡처된 전체 네트워크 요청과 오류/병목을 AI로 종합 진단합니다'
+            }
+          >
+            <span aria-hidden="true">✦</span>
+            <span>
+              {selectedRequest
+                ? 'AI 요청 분석'
+                : failedRequestCount > 0
+                  ? `AI 에러 진단 (${failedRequestCount})`
+                  : 'AI 분석'}
+            </span>
+          </button>
         </div>
 
         <span
@@ -241,6 +295,22 @@ export function NetworkPanel({
             onToggleExpand={() => setDetailExpanded((v) => !v)}
             onClose={handleCloseDetail}
             onReloadBody={reloadResponseBody}
+            onAiDiagnose={() => {
+              const built = buildNetworkDiagnosePrompt(
+                selectedRequest,
+                selectedResponseBody,
+                ai.promptOptions,
+              );
+              void ai.runBuiltPrompt(built);
+            }}
+            onAiGenerateTypes={() => {
+              const built = buildNetworkTsTypesPrompt(
+                selectedRequest,
+                selectedResponseBody,
+                ai.promptOptions,
+              );
+              void ai.runBuiltPrompt(built);
+            }}
           />
         )}
       </div>

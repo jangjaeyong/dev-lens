@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { sendToBackground } from '@shared/messaging';
 import type { FeatureTab } from '@shared/types/tab';
+import { AiResultDrawer } from './components/ai/AiResultDrawer';
+import { AiSettingsModal } from './components/ai/AiSettingsModal';
 import { NetworkPanel } from './components/network/NetworkPanel';
 import { PerformancePanel } from './components/performance/PerformancePanel';
 import { RecorderPanel } from './components/recorder/RecorderPanel';
 import { ScreenshotPanel } from './components/screenshot/ScreenshotPanel';
 import { StoragePanel } from './components/storage/StoragePanel';
 import { useActionRecorder } from './hooks/useActionRecorder';
+import { useAiAssistant } from './hooks/useAiAssistant';
 import {
   REDOCK_FEATURE_KEY_PREFIX,
   useExtensionBridge,
@@ -135,6 +138,12 @@ export function App() {
     subscribe,
   });
 
+  const aiAssistant = useAiAssistant({
+    activeTab,
+    connected,
+    subscribe,
+  });
+
   const handleUndockToNewWindow = useCallback(async () => {
     if (!activeTab || isDockTransitioning) return;
     setDockError(null);
@@ -218,6 +227,34 @@ export function App() {
         </div>
 
         <div className="header-right">
+          {aiAssistant.session && !aiAssistant.isDrawerOpen && (
+            <button
+              type="button"
+              className="ai-header-btn ai-header-result-btn"
+              onClick={aiAssistant.openDrawer}
+              title="최근 AI 분석 결과 다시 열기"
+            >
+              <span aria-hidden="true">✦</span>
+              <span>{aiAssistant.isStreaming ? '분석 중...' : '결과'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className={`ai-header-btn ${aiAssistant.isConfigured ? 'is-ready' : ''}`}
+            onClick={aiAssistant.openSettings}
+            title={
+              aiAssistant.isConfigured
+                ? `AI 설정 (${aiAssistant.activeProviderLabel} 연결됨)`
+                : 'AI 어시스턴트 설정 (Gemini / OpenAI / Claude BYOK)'
+            }
+          >
+            <span aria-hidden="true">✦</span>
+            <span>AI</span>
+            {aiAssistant.isConfigured && (
+              <span className="ai-ready-dot" aria-hidden="true" />
+            )}
+          </button>
+
           {isDetached ? (
             <button
               type="button"
@@ -405,6 +442,7 @@ export function App() {
             activeTab={activeTab}
             connected={connected}
             inspector={networkInspector}
+            ai={aiAssistant}
           />
         </section>
 
@@ -433,6 +471,7 @@ export function App() {
             activeTab={activeTab}
             connected={connected}
             inspector={performanceInspector}
+            ai={aiAssistant}
           />
         </section>
 
@@ -461,9 +500,29 @@ export function App() {
             activeTab={activeTab}
             connected={connected}
             recorder={actionRecorder}
+            networkRequests={networkInspector.requests}
+            ai={aiAssistant}
           />
         </section>
       </main>
+
+      <AiResultDrawer
+        open={aiAssistant.isDrawerOpen}
+        session={aiAssistant.session}
+        onClose={aiAssistant.closeDrawer}
+        onCancel={() => void aiAssistant.cancelCurrent()}
+        onRetry={aiAssistant.retryLast}
+        onOpenSettings={aiAssistant.openSettings}
+      />
+
+      <AiSettingsModal
+        open={aiAssistant.isSettingsOpen}
+        settings={aiAssistant.settings}
+        discoveredModels={aiAssistant.discoveredModels}
+        onSave={aiAssistant.saveSettings}
+        onTestConnection={aiAssistant.testConnection}
+        onClose={aiAssistant.closeSettings}
+      />
     </div>
   );
 }

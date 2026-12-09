@@ -15,6 +15,8 @@ interface RecorderExportViewProps {
   onCopy: (mode: ExportPreviewTab) => void;
   onDownloadSpec: (framework: ExportFramework) => void;
   onDownloadJson: () => void;
+  onAiEnhanceE2e?: () => void;
+  onAiBugReport?: () => void;
 }
 
 export function RecorderExportView({
@@ -29,6 +31,8 @@ export function RecorderExportView({
   onCopy,
   onDownloadSpec,
   onDownloadJson,
+  onAiEnhanceE2e,
+  onAiBugReport,
 }: RecorderExportViewProps) {
   const [previewMode, setPreviewMode] =
     useState<ExportPreviewTab>(exportFramework);
@@ -97,6 +101,28 @@ export function RecorderExportView({
         </div>
 
         <div className="rec-export-actions">
+          {onAiEnhanceE2e && previewMode !== 'json' && (
+            <button
+              type="button"
+              className="ai-trigger-btn"
+              onClick={onAiEnhanceE2e}
+              title="AI로 셀렉터를 안정화하고 expect() 검증 구문을 추가한 실무형 테스트 코드로 고도화합니다"
+            >
+              <span aria-hidden="true">✦</span>
+              <span>E2E 고도화</span>
+            </button>
+          )}
+          {onAiBugReport && (
+            <button
+              type="button"
+              className="ai-trigger-btn"
+              onClick={onAiBugReport}
+              title="녹화된 액션과 같은 탭의 네트워크 오류 로그를 종합해 QA 버그 리포트를 자동 생성합니다"
+            >
+              <span aria-hidden="true">✦</span>
+              <span>버그 리포트</span>
+            </button>
+          )}
           <button
             type="button"
             className={`net-tool-btn ${isCopied ? 'rec-btn-copied' : ''}`}

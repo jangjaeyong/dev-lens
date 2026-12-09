@@ -6,6 +6,7 @@ import {
   type ContentPushEvent,
   type MessageResponse,
 } from '@shared/messaging';
+import { aiManager } from './aiManager';
 import { detachedWindowManager } from './detachedWindowManager';
 import { networkCapture } from './networkCapture';
 import { performanceManager } from './performanceManager';
@@ -431,6 +432,56 @@ export async function handleBackgroundRequest(
         );
       }
       return replayManager.stop(payload.tabId);
+    }
+
+    // Common AI Assistant Engine (BYOK: Gemini / OpenAI / Claude)
+    case 'AI:GET_SETTINGS': {
+      return ok(await aiManager.getSettings());
+    }
+
+    case 'AI:SAVE_SETTINGS': {
+      const payload = message.payload as
+        | BackgroundRequestMap['AI:SAVE_SETTINGS']['request']
+        | undefined;
+      if (!payload || typeof payload !== 'object') {
+        return fail('INVALID_MESSAGE', 'AI:SAVE_SETTINGS requires settings payload.');
+      }
+      return ok(await aiManager.saveSettings(payload));
+    }
+
+    case 'AI:TEST_CONNECTION': {
+      const payload = message.payload as
+        | BackgroundRequestMap['AI:TEST_CONNECTION']['request']
+        | undefined;
+      if (!payload || !payload.provider) {
+        return fail('INVALID_MESSAGE', 'AI:TEST_CONNECTION requires provider and apiKey.');
+      }
+      return aiManager.testConnection(payload);
+    }
+
+    case 'AI:RUN_STREAM': {
+      const payload = message.payload as
+        | BackgroundRequestMap['AI:RUN_STREAM']['request']
+        | undefined;
+      if (
+        !payload ||
+        typeof payload.tabId !== 'number' ||
+        typeof payload.requestId !== 'string' ||
+        !payload.userPrompt
+      ) {
+        return fail('INVALID_MESSAGE', 'AI:RUN_STREAM requires valid request payload.');
+      }
+      return aiManager.startStream(payload);
+    }
+
+    case 'AI:CANCEL': {
+      const payload = message.payload as
+        | BackgroundRequestMap['AI:CANCEL']['request']
+        | undefined;
+      if (!payload?.requestId) {
+        return ok({ cancelled: false });
+      }
+      return ok(aiManager.cancel(payload.requestId));
     }
 
     default: {

@@ -1,4 +1,12 @@
 import type {
+  AiRunRequest,
+  AiSettings,
+  AiStreamChunkPayload,
+  AiStreamDonePayload,
+  AiTestConnectionRequest,
+  AiTestConnectionResult,
+} from '../types/ai';
+import type {
   NetworkRequestRecord,
   NetworkResponseBodyResult,
 } from '../types/network';
@@ -51,6 +59,7 @@ export type ErrorCode =
   | 'SCREENSHOT_ERROR'
   | 'CAPTURE_CANCELLED'
   | 'RECORDER_ERROR'
+  | 'AI_ERROR'
   | 'NOT_IMPLEMENTED'
   | 'INTERNAL_ERROR';
 
@@ -242,6 +251,28 @@ export interface BackgroundRequestMap {
   'RECORDER:REPLAY_STOP': {
     request: { tabId: number };
     response: ReplayStateSnapshot;
+  };
+
+  // Common AI Assistant Engine (BYOK: Gemini / OpenAI / Claude)
+  'AI:GET_SETTINGS': {
+    request: undefined;
+    response: AiSettings;
+  };
+  'AI:SAVE_SETTINGS': {
+    request: AiSettings;
+    response: AiSettings;
+  };
+  'AI:TEST_CONNECTION': {
+    request: AiTestConnectionRequest;
+    response: AiTestConnectionResult;
+  };
+  'AI:RUN_STREAM': {
+    request: AiRunRequest;
+    response: { started: true; requestId: string; provider: AiSettings['provider']; model: string };
+  };
+  'AI:CANCEL': {
+    request: { requestId: string };
+    response: { cancelled: boolean };
   };
 }
 
@@ -601,4 +632,16 @@ export type BackgroundPushEvent =
       channel: 'background->sidepanel';
       type: 'RECORDER:REPLAY_STATE';
       payload: ReplayStateSnapshot;
+    }
+  | {
+      kind: 'event';
+      channel: 'background->sidepanel';
+      type: 'AI:STREAM_CHUNK';
+      payload: AiStreamChunkPayload;
+    }
+  | {
+      kind: 'event';
+      channel: 'background->sidepanel';
+      type: 'AI:STREAM_DONE';
+      payload: AiStreamDonePayload;
     };
