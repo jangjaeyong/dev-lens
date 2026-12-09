@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type {
   RecordedVideoAsset,
   VideoContainerFormat,
@@ -48,6 +49,12 @@ export function RecorderVideoView({
   onOpenNewTab,
   onClear,
 }: RecorderVideoViewProps) {
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPlaybackError(null);
+  }, [video?.id]);
+
   const formatSelector = (
     <div className="rec-video-format-bar">
       <span className="rec-export-meta-text">
@@ -164,6 +171,11 @@ export function RecorderVideoView({
           <span className="cap-meta-pill" title="영상 파일 크기">
             {formatTransferBytes(video.byteSize)}
           </span>
+          {video.width && video.height && (
+            <span className="cap-meta-pill" title="영상 해상도">
+              {video.width}×{video.height}
+            </span>
+          )}
           <span className="cap-meta-pill" title="비디오 포맷 및 코덱">
             {formatCodecLabel(video.mimeType, video.fileExtension)}
           </span>
@@ -176,11 +188,27 @@ export function RecorderVideoView({
         </div>
       </div>
 
+      {/* Playback Error Diagnostic Banner (if decoding ever fails) */}
+      {playbackError && (
+        <div className="net-banner banner-error" role="alert">
+          <span className="net-banner-text">{playbackError}</span>
+          {preferredFormat === 'mp4' && (
+            <button
+              type="button"
+              className="net-banner-retry"
+              onClick={() => onChangeFormat('webm')}
+            >
+              WebM으로 전환
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Video Action Bar */}
       <div className="rec-video-action-bar">
         <span className="rec-export-meta-text">
           {video.fileExtension === 'mp4'
-            ? '표준 MP4(H.264) · Windows 미디어 플레이어 바로 재생 가능'
+            ? '표준 MP4(H.264 FastStart) · Windows 미디어 플레이어 바로 재생 가능'
             : 'WebM 영상 · 브라우저/슬랙/VLC 재생 가능'}
         </span>
         <div className="cap-preview-actions">
@@ -218,7 +246,16 @@ export function RecorderVideoView({
           src={video.objectUrl}
           controls
           playsInline
+          preload="metadata"
           className="rec-video-player"
+          onLoadedMetadata={() => setPlaybackError(null)}
+          onError={(e) => {
+            const mediaErr = e.currentTarget.error;
+            const code = mediaErr ? ` (MediaError #${mediaErr.code})` : '';
+            setPlaybackError(
+              `영상을 재생할 수 없습니다${code}. 포맷을 변경하거나 다시 녹화해 주세요.`,
+            );
+          }}
         />
       </div>
 

@@ -3,6 +3,7 @@ import {
   fail,
   isContentRequest,
 } from '@shared/messaging';
+import { purgeOrphanedRecordingBadges } from './actionRecorder';
 import { initPerformanceMonitor } from './performanceMonitor';
 import { handleContentRequest } from './router';
 
@@ -18,6 +19,9 @@ function bootstrapContentScript(): void {
     return;
   }
   window.__DEVLENS_CONTENT_INITIALIZED__ = true;
+
+  // Sweep any leftover 'DevLens REC' badge from a previous extension reload
+  purgeOrphanedRecordingBadges();
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!isContentRequest(message)) {

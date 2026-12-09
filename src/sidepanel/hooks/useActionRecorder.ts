@@ -363,12 +363,21 @@ export function useActionRecorder({
             markVideoTabStatus(activeTabId, null);
             if (asset) {
               saveVideoAssetForTab(activeTabId, asset);
-              if (activeTabIdRef.current === activeTabId) {
-                setStatusNotice(
-                  `화면 공유가 종료되어 영상(.${asset.fileExtension}, ${formatTransferBytes(asset.byteSize)})이 저장되었습니다.`,
-                );
-              }
             }
+            // Also stop DOM action recording & clear the 'DevLens REC' badge when user clicks Chrome's "Stop sharing" bar
+            void sendToBackground('RECORDER:STOP', { tabId: activeTabId }).then(
+              (stopRes) => {
+                if (activeTabIdRef.current !== activeTabId) return;
+                if (stopRes.ok) {
+                  applySnapshot(stopRes.data);
+                }
+                if (asset) {
+                  setStatusNotice(
+                    `화면 공유가 종료되어 녹화가 완료되었습니다. 영상(.${asset.fileExtension}, ${formatTransferBytes(asset.byteSize)})이 저장되었습니다.`,
+                  );
+                }
+              },
+            );
           },
         });
 
@@ -487,6 +496,7 @@ export function useActionRecorder({
     setIsBusy(true);
     setError(null);
     try {
+      const hadVideoSession = videoSessionsRef.current.has(activeTabId);
       const [res, savedVideo] = await Promise.all([
         sendToBackground('RECORDER:STOP', { tabId: activeTabId }),
         finalizeVideoSessionIfAny(activeTabId),
@@ -497,6 +507,10 @@ export function useActionRecorder({
         if (savedVideo) {
           setStatusNotice(
             `녹화 완료! 액션 ${res.data.actions.length}개 + 영상(.${savedVideo.fileExtension}, ${formatTransferBytes(savedVideo.byteSize)})이 준비되었습니다.`,
+          );
+        } else if (hadVideoSession) {
+          setError(
+            '화면 영상 인코딩 저장에 실패했습니다. 영상 탭에서 WebM 포맷으로 전환하거나 다시 녹화해 주세요.',
           );
         }
       } else {

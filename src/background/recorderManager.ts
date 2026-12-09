@@ -404,11 +404,11 @@ class RecorderManager {
     }
 
     session.flushGraceUntil = Date.now() + FLUSH_GRACE_WINDOW_MS;
-    await this.syncContentRecorder(session, false).catch(() => {});
-
     session.status = 'paused';
     session.pausedAt = Date.now();
     this.persistToSession();
+
+    await this.syncContentRecorder(session, false).catch(() => {});
 
     const snapshot = this.buildSnapshot(session, '녹화가 일시정지되었습니다.');
     this.broadcastState(session, '녹화가 일시정지되었습니다.');
@@ -493,13 +493,18 @@ class RecorderManager {
 
     const session = this.sessions.get(tabId);
     if (!session) {
+      // Best-effort badge/listener cleanup even if background session was already cleared
+      await sendToContent(tabId, 'CONTENT:RECORDER_TOGGLE', {
+        active: false,
+        maskPasswords: true,
+        recordScroll: true,
+      }).catch(() => {});
       return ok(this.buildSnapshot(createEmptySession(tabId)));
     }
 
     const wasActive = session.status !== 'idle';
     if (session.status === 'recording') {
       session.flushGraceUntil = Date.now() + FLUSH_GRACE_WINDOW_MS;
-      await this.syncContentRecorder(session, false).catch(() => {});
     }
 
     if (session.pausedAt !== null) {
@@ -507,8 +512,11 @@ class RecorderManager {
       session.pausedAt = null;
     }
 
+    // Mark idle BEFORE async content IPC so concurrent tab-update/ready events can never re-enable recording
     session.status = 'idle';
     this.persistToSession();
+
+    await this.syncContentRecorder(session, false).catch(() => {});
 
     const notice = wasActive
       ? `녹화가 종료되었습니다. 총 ${session.actions.length}개 액션 기록됨.`
@@ -629,6 +637,10 @@ class RecorderManager {
         });
       }
       await this.syncContentRecorder(session, true).catch(() => {});
+      // Guard against stop/pause occurring while syncContentRecorder(true) was in flight
+      if ((session.status as RecorderStatus) !== 'recording') {
+        await this.syncContentRecorder(session, false).catch(() => {});
+      }
     }
   }
 
@@ -674,6 +686,9 @@ class RecorderManager {
       session.tabUrl = tab.url;
       session.tabTitle = tab.title || session.tabTitle;
       await this.syncContentRecorder(session, true).catch(() => {});
+      if ((session.status as RecorderStatus) !== 'recording') {
+        await this.syncContentRecorder(session, false).catch(() => {});
+      }
     }
   }
 

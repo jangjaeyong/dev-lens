@@ -115,7 +115,27 @@ function formatCapturedValue(
   };
 }
 
+function isExtensionContextAlive(): boolean {
+  try {
+    return Boolean(typeof chrome !== 'undefined' && chrome.runtime?.id);
+  } catch {
+    return false;
+  }
+}
+
+function forceCleanupOnContextInvalidated(): void {
+  pendingInput = null;
+  clearPendingScroll();
+  isActive = false;
+  detachListeners();
+  unmountRecordingBadge();
+}
+
 function emitAction(payload: RawRecorderActionPayload): void {
+  if (!isExtensionContextAlive()) {
+    forceCleanupOnContextInvalidated();
+    return;
+  }
   void emitContentEvent({
     kind: 'event',
     channel: 'content->background',
@@ -608,8 +628,22 @@ function handlePageHide(): void {
   flushPendingScroll();
 }
 
+export function purgeOrphanedRecordingBadges(): void {
+  try {
+    document
+      .querySelectorAll(`[${RECORDER_HOST_ATTR}]`)
+      .forEach((el) => el.remove());
+  } catch {
+    // ignore
+  }
+}
+
 function mountRecordingBadge(): void {
-  if (badgeHostEl || !document.documentElement) return;
+  if (!document.documentElement) return;
+  if (badgeHostEl && badgeHostEl.isConnected) return;
+  // Remove any stale/duplicate badges before mounting a fresh one
+  purgeOrphanedRecordingBadges();
+  badgeHostEl = null;
   try {
     const host = document.createElement('div');
     host.setAttribute(RECORDER_HOST_ATTR, 'true');
@@ -679,13 +713,16 @@ function mountRecordingBadge(): void {
 }
 
 function unmountRecordingBadge(): void {
-  if (!badgeHostEl) return;
-  try {
-    badgeHostEl.remove();
-  } catch {
-    // ignore
+  if (badgeHostEl) {
+    try {
+      badgeHostEl.remove();
+    } catch {
+      // ignore
+    }
+    badgeHostEl = null;
   }
-  badgeHostEl = null;
+  // Always sweep any orphaned badges left in the DOM (e.g. from an extension reload)
+  purgeOrphanedRecordingBadges();
 }
 
 function attachListeners(): void {
@@ -700,10 +737,13 @@ function attachListeners(): void {
   window.addEventListener('pagehide', handlePageHide, true);
 
   if (urlPollTimerId === null) {
-    urlPollTimerId = window.setInterval(
-      () => checkUrlChange('spa'),
-      URL_POLL_INTERVAL_MS,
-    );
+    urlPollTimerId = window.setInterval(() => {
+      if (!isExtensionContextAlive()) {
+        forceCleanupOnContextInvalidated();
+        return;
+      }
+      checkUrlChange('spa');
+    }, URL_POLL_INTERVAL_MS);
   }
 }
 
@@ -752,11 +792,13 @@ export function setRecorderState(
     lastCommittedElementScroll = new WeakMap<Element, { x: number; y: number }>();
     attachListeners();
     mountRecordingBadge();
-  } else if (!payload.active && isActive) {
-    // Flush any pending typed text before disabling listeners
-    flushPendingInput();
-    clearPendingScroll();
-    isActive = false;
+  } else if (!payload.active) {
+    // Always flush, detach listeners & remove any badge even if isActive was already false
+    if (isActive) {
+      flushPendingInput();
+      clearPendingScroll();
+      isActive = false;
+    }
     detachListeners();
     unmountRecordingBadge();
   }

@@ -191,6 +191,9 @@ export interface RecordedVideoAsset {
   fileExtension: VideoContainerFormat;
   byteSize: number;
   durationMs: number;
+  width?: number;
+  height?: number;
+  encoder?: 'webcodecs' | 'mediarecorder';
   createdAt: number;
   source: 'tabCapture' | 'displayMedia';
 }
