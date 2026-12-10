@@ -454,6 +454,7 @@ export function App() {
           hidden={selectedTab !== 'storage'}
         >
           <StoragePanel
+            key={`${activeTab?.tabId}|${storageInspector.origin}|${storageInspector.activeSubTab}|${connected}`}
             activeTab={activeTab}
             connected={connected}
             inspector={storageInspector}

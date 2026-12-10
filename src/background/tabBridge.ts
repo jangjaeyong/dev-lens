@@ -148,7 +148,7 @@ export async function sendToContent<K extends ContentRequestType>(
   type: K,
   ...args: ContentRequestMap[K]['request'] extends undefined
     ? []
-    : [payload: ContentRequestMap[K]['request']]
+    : [payload: ContentRequestMap[K]['request'], signal?: AbortSignal]
 ): Promise<MessageResponse<ContentRequestMap[K]['response']>> {
   const tab = await getTabContext(tabId);
   if (!tab) {
@@ -172,10 +172,13 @@ export async function sendToContent<K extends ContentRequestType>(
     args[0] as ContentRequestMap[K]['request'],
   );
 
-  const attemptSend = async () =>
-    (await chrome.tabs.sendMessage(tabId, envelope)) as
+  const attemptSend = async () => {
+    // Cancellation can arrive during the tab lookup or content-script injection.
+    args[1]?.throwIfAborted();
+    return (await chrome.tabs.sendMessage(tabId, envelope)) as
       | MessageResponse<ContentRequestMap[K]['response']>
       | undefined;
+  };
 
   try {
     const response = await attemptSend();
@@ -193,6 +196,7 @@ export async function sendToContent<K extends ContentRequestType>(
 
     // Fallback: inject content.js dynamically and retry once
     try {
+      args[1]?.throwIfAborted();
       await ensureContentScript(tabId);
       const retryResponse = await attemptSend();
       if (!retryResponse || typeof retryResponse.ok !== 'boolean') {

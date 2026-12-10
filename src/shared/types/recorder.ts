@@ -168,6 +168,7 @@ export interface ReplayStateSnapshot {
 }
 
 export interface ContentReplayStepPayload {
+  replayId: number;
   action: RecordedAction;
   stepNumber: number;
   totalSteps: number;

@@ -10,7 +10,7 @@ import type {
   ScreenshotResult,
 } from '@shared/types/screenshot';
 import { portHub } from './portHub';
-import { formatChromeError, getTabContext, sendToContent } from './tabBridge';
+import { formatChromeError, sendToContent, toTabContext } from './tabBridge';
 
 const OFFSCREEN_DOCUMENT_PATH = 'offscreen.html';
 /** Chrome enforces MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND = 2 (~500ms/call). */
@@ -47,7 +47,7 @@ function isQuotaError(err: unknown): boolean {
 
 class ScreenshotManager {
   private readonly activeJobs = new Map<number, ActiveCaptureJob>();
-  private offscreenInitPromise: Promise<void> | null = null;
+  private offscreenTransition: Promise<void> = Promise.resolve();
   private lastCaptureAt = 0;
 
   private emitProgress(windowId: number, event: ScreenshotProgressEvent): void {
@@ -74,13 +74,15 @@ class ScreenshotManager {
     return false;
   }
 
-  private async ensureOffscreenDocument(): Promise<void> {
-    if (this.offscreenInitPromise) {
-      await this.offscreenInitPromise;
-      return;
-    }
+  // Opening and closing affect the single offscreen document shared by all windows.
+  private queueOffscreenTransition(task: () => Promise<void>): Promise<void> {
+    const next = this.offscreenTransition.then(task);
+    this.offscreenTransition = next.catch(() => {});
+    return next;
+  }
 
-    const initTask = (async () => {
+  private ensureOffscreenDocument(): Promise<void> {
+    return this.queueOffscreenTransition(async () => {
       if (!(await this.hasOffscreenDocument())) {
         try {
           await chrome.offscreen.createDocument({
@@ -105,27 +107,20 @@ class ScreenshotManager {
         await sleep(60);
       }
       throw new Error('Offscreen Canvas 문서와 연결할 수 없습니다.');
-    })();
-
-    this.offscreenInitPromise = initTask;
-    try {
-      await initTask;
-    } finally {
-      if (this.offscreenInitPromise === initTask) {
-        this.offscreenInitPromise = null;
-      }
-    }
+    });
   }
 
   private async closeOffscreenDocumentIfIdle(): Promise<void> {
     if (this.activeJobs.size > 0) return;
-    try {
-      if (await this.hasOffscreenDocument()) {
-        await chrome.offscreen.closeDocument();
+    await this.queueOffscreenTransition(async () => {
+      try {
+        if (this.activeJobs.size === 0 && (await this.hasOffscreenDocument())) {
+          await chrome.offscreen.closeDocument();
+        }
+      } catch {
+        // The browser may already have closed the document.
       }
-    } catch {
-      // Ignore close races if already closed
-    }
+    });
   }
 
   private async ensureTabStillActive(
@@ -161,6 +156,7 @@ class ScreenshotManager {
       }
 
       await this.ensureTabStillActive(job.tabId, windowId);
+      if (job.cancelled) throw new Error('CAPTURE_CANCELLED');
 
       try {
         this.lastCaptureAt = Date.now();
@@ -226,8 +222,9 @@ class ScreenshotManager {
       hideFixedElements = true,
     } = options;
 
-    const tab = await getTabContext(tabId);
-    if (!tab) {
+    const rawTab = await chrome.tabs.get(tabId).catch(() => undefined);
+    const tab = toTabContext(rawTab);
+    if (!rawTab || !tab) {
       return fail('UNSUPPORTED_TAB', `탭(#${tabId})을 찾을 수 없습니다.`);
     }
     if (!tab.isInspectable) {
@@ -243,23 +240,14 @@ class ScreenshotManager {
       );
     }
 
-    if (this.activeJobs.has(tab.windowId)) {
+    if (
+      this.activeJobs.has(tab.windowId) ||
+      Array.from(this.activeJobs.values()).some((active) => active.tabId === tabId)
+    ) {
       return fail(
         'SCREENSHOT_ERROR',
-        '현재 브라우저 창에서 이미 캡처 작업이 진행 중입니다. 완료되거나 취소한 뒤 다시 시도하세요.',
+        '현재 탭 또는 브라우저 창에서 이미 캡처 작업이 진행 중입니다. 완료되거나 취소한 뒤 다시 시도하세요.',
       );
-    }
-
-    // Ensure target tab is active in its window (required by captureVisibleTab);
-    // when triggered from a detached DevLens window, auto-activate the pinned tab smoothly.
-    try {
-      const rawTab = await chrome.tabs.get(tabId);
-      if (!rawTab.active) {
-        await chrome.tabs.update(tabId, { active: true });
-        await sleep(180);
-      }
-    } catch {
-      return fail('UNSUPPORTED_TAB', `탭(#${tabId}) 정보를 읽을 수 없습니다.`);
     }
 
     const startedAt = Date.now();
@@ -270,6 +258,7 @@ class ScreenshotManager {
       windowId: tab.windowId,
       cancelled: false,
     };
+    // The window must be reserved before any asynchronous activation or capture work.
     this.activeJobs.set(tab.windowId, job);
 
     let contentPrepared = false;
@@ -277,6 +266,17 @@ class ScreenshotManager {
     let canvasFinalized = false;
 
     try {
+      if (!rawTab.active) {
+        try {
+          await chrome.tabs.update(tabId, { active: true });
+        } catch {
+          return fail('UNSUPPORTED_TAB', `탭(#${tabId})을 활성화할 수 없습니다.`);
+        }
+        await sleep(180);
+        await this.ensureTabStillActive(tabId, tab.windowId);
+      }
+      if (job.cancelled) throw new Error('CAPTURE_CANCELLED');
+
       // Fast path: single viewport capture
       if (mode === 'viewport') {
         this.emitProgress(tab.windowId, {
@@ -291,6 +291,7 @@ class ScreenshotManager {
         offscreenOpened = true;
 
         const dataUrl = await this.captureVisibleTabWithRetry(tab.windowId, job);
+        if (job.cancelled) throw new Error('CAPTURE_CANCELLED');
 
         this.emitProgress(tab.windowId, {
           tabId,
@@ -614,7 +615,8 @@ class ScreenshotManager {
         total: sliceCount,
         message: '페이지 스크롤 및 고정 요소를 원래대로 복원하는 중...',
       });
-      await sendToContent(tabId, 'CONTENT:SCREENSHOT_CLEANUP');
+      const cleanupRes = await sendToContent(tabId, 'CONTENT:SCREENSHOT_CLEANUP');
+      if (!cleanupRes.ok) return fail('SCREENSHOT_ERROR', cleanupRes.error.message);
       contentPrepared = false;
 
       this.emitProgress(tab.windowId, {
@@ -697,9 +699,6 @@ class ScreenshotManager {
         `전체 화면 캡처 실패: ${formatChromeError(err)}`,
       );
     } finally {
-      if (this.activeJobs.get(tab.windowId) === job) {
-        this.activeJobs.delete(tab.windowId);
-      }
       if (contentPrepared) {
         try {
           await sendToContent(tabId, 'CONTENT:SCREENSHOT_CLEANUP');
@@ -707,16 +706,15 @@ class ScreenshotManager {
           // Ignore cleanup errors if tab closed or navigated away
         }
       }
-      if (offscreenOpened) {
-        if (!canvasFinalized) {
-          try {
-            await sendToOffscreen('OFFSCREEN:ABORT_CANVAS', { captureId });
-          } catch {
-            // Ignore abort errors
-          }
+      if (offscreenOpened && !canvasFinalized) {
+        try {
+          await sendToOffscreen('OFFSCREEN:ABORT_CANVAS', { captureId });
+        } catch {
+          // Ignore abort errors
         }
-        await this.closeOffscreenDocumentIfIdle();
       }
+      this.activeJobs.delete(tab.windowId);
+      await this.closeOffscreenDocumentIfIdle();
     }
   }
 }

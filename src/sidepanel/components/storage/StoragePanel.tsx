@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { StorageAreaTab } from '@shared/types/storage';
 import type { TabContext } from '@shared/types/tab';
 import { formatStorageBytes } from '@shared/utils/storageUtils';
@@ -67,12 +67,6 @@ export function StoragePanel({
   const isInspectable = Boolean(activeTab?.isInspectable);
   const isHttps = origin.startsWith('https:');
   const hasActiveFilter = searchQuery.trim().length > 0;
-
-  // Close transient forms/prompts when switching tab, storage area, or origin
-  useEffect(() => {
-    setIsCreating(false);
-    setConfirmClear(false);
-  }, [activeSubTab, activeTab?.tabId, origin]);
 
   const activeTotalCount = counts[activeSubTab];
   const activeFilteredCount =
@@ -154,7 +148,7 @@ export function StoragePanel({
           <button
             type="button"
             className={`stg-add-btn ${isCreating ? 'is-open' : ''}`}
-            disabled={!connected || !isInspectable || isMutating}
+            disabled={!snapshot || isMutating}
             onClick={() => {
               setConfirmClear(false);
               setIsCreating((prev) => !prev);
@@ -180,6 +174,7 @@ export function StoragePanel({
             disabled={
               !connected ||
               !isInspectable ||
+              !snapshot ||
               isMutating ||
               activeTotalCount === 0
             }
@@ -224,7 +219,7 @@ export function StoragePanel({
               type="button"
               className="stg-btn stg-btn-danger stg-btn-xs"
               onClick={() => void handleConfirmClearAll()}
-              disabled={isMutating}
+              disabled={!snapshot || isMutating}
             >
               전체 비우기
             </button>

@@ -13,8 +13,9 @@
   "description": "DevLens - Manifest V3 Chrome Side Panel Extension",
   "scripts": {
     "dev": "vite",
+    "test": "node --test tests/regressions.test.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "build": "npm run typecheck && vite build && vite build --config vite.content.config.ts",
+    "build": "npm run typecheck && vite build",
     "build:watch": "vite build --watch"
   },
   "dependencies": {

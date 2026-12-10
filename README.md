@@ -290,8 +290,9 @@ npm run build
 | 명령어 | 설명 |
 | :--- | :--- |
 | `npm run typecheck` | TypeScript 정적 타입 검사 (`src` + Vite 설정) |
+| `npm test` | AI 마스킹, Storage, 재생 중지, 캡처, 빌드 회귀 테스트 |
 | `npm run build` | 타입 검사 후 Side Panel, Background, Offscreen, Content Script 전체 프로덕션 빌드 |
-| `npm run build:watch` | 메인 번들 변경 감지 자동 빌드 |
+| `npm run build:watch` | 소스 변경 시 Content Script를 포함한 확장 프로그램 전체 자동 빌드 |
 
 ---
 

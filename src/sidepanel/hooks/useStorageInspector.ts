@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { sendToBackground } from '@shared/messaging';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { sendToBackground, type MessageResponse } from '@shared/messaging';
 import type {
   CookieIdentifier,
+  CookieMutationResult,
   CookieWriteInput,
   StorageAreaTab,
   StorageCookieItem,
   StorageSnapshot,
+  StorageTarget,
   WebStorageArea,
+  WebStorageMutationResult,
 } from '@shared/types/storage';
 import type { TabContext } from '@shared/types/tab';
 import {
@@ -56,7 +59,7 @@ export function useStorageInspector({
   subscribe,
 }: UseStorageInspectorOptions) {
   const [activeSubTab, setActiveSubTab] = useState<StorageAreaTab>('cookies');
-  const [snapshot, setSnapshot] = useState<StorageSnapshot | null>(null);
+  const [storedSnapshot, setSnapshot] = useState<StorageSnapshot | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
@@ -69,6 +72,18 @@ export function useStorageInspector({
     () => parseUrlParts(activeTab?.url),
     [activeTab?.url],
   );
+  const target = useMemo<StorageTarget | null>(
+    () => connected && isInspectable && activeTabId !== undefined && activeOrigin
+      ? { tabId: activeTabId, expectedOrigin: activeOrigin }
+      : null,
+    [connected, isInspectable, activeTabId, activeOrigin],
+  );
+  const snapshot =
+    target && storedSnapshot?.tabId === target.tabId && storedSnapshot.origin === target.expectedOrigin
+      ? storedSnapshot
+      : null;
+  const targetRef = useRef(target);
+  const pendingMutation = useRef<StorageTarget | null>(null);
 
   const loadSeqRef = useRef(0);
   const loadedKeyRef = useRef<string | null>(null);
@@ -79,19 +94,32 @@ export function useStorageInspector({
   const externalRefreshTimerRef = useRef<number | null>(null);
   const prevTabStatusRef = useRef<{ tabId?: number; status?: string }>({});
 
+  useLayoutEffect(() => {
+    targetRef.current = target;
+    loadSeqRef.current += 1;
+    pendingMutation.current = null;
+    lastLocalMutationAtRef.current = 0;
+    setIsMutating(false);
+    setIsLoading(false);
+    setError(null);
+    setSyncNotice(null);
+    if (externalRefreshTimerRef.current !== null) {
+      window.clearTimeout(externalRefreshTimerRef.current);
+      externalRefreshTimerRef.current = null;
+    }
+  }, [target]);
+
   const activeTabIdRef = useRef(activeTabId);
   const activeHostnameRef = useRef(activeHostname);
   const isActiveRef = useRef(isActive);
   const isInspectableRef = useRef(isInspectable);
-  const connectedRef = useRef(connected);
 
   useEffect(() => {
     activeTabIdRef.current = activeTabId;
     activeHostnameRef.current = activeHostname;
     isActiveRef.current = isActive;
     isInspectableRef.current = isInspectable;
-    connectedRef.current = connected;
-  }, [activeTabId, activeHostname, isActive, isInspectable, connected]);
+  }, [activeTabId, activeHostname, isActive, isInspectable]);
 
   const showNotice = useCallback(
     (
@@ -112,14 +140,8 @@ export function useStorageInspector({
 
   const fetchSnapshot = useCallback(
     async (options?: { silent?: boolean; reasonNotice?: string }) => {
-      const tabId = activeTabIdRef.current;
-      if (
-        !connectedRef.current ||
-        tabId === undefined ||
-        !isInspectableRef.current
-      ) {
-        return;
-      }
+      const requestedTarget = targetRef.current;
+      if (!requestedTarget) return;
 
       const seq = ++loadSeqRef.current;
       if (!options?.silent) {
@@ -127,8 +149,8 @@ export function useStorageInspector({
       }
 
       try {
-        const res = await sendToBackground('STORAGE:GET_ALL', { tabId });
-        if (seq !== loadSeqRef.current) return;
+        const res = await sendToBackground('STORAGE:GET_ALL', requestedTarget);
+        if (seq !== loadSeqRef.current || requestedTarget !== targetRef.current) return;
 
         if (res.ok) {
           loadedKeyRef.current = `${res.data.tabId}|${res.data.origin}`;
@@ -192,7 +214,7 @@ export function useStorageInspector({
       setSnapshot(cached);
     } else {
       activeCookieStoreIdRef.current = undefined;
-      setSnapshot((prev) => (prev && prev.tabId !== activeTabId ? null : prev));
+      setSnapshot(null);
     }
 
     if (!isActive) return;
@@ -265,6 +287,7 @@ export function useStorageInspector({
       if (event.type === 'STORAGE:WEB_CHANGED') {
         if (isWithinLocalEcho) return;
         if (event.payload.tabId !== activeTabIdRef.current) return;
+        if (event.payload.origin !== targetRef.current?.expectedOrigin) return;
         const areaLabel =
           event.payload.area === 'localStorage'
             ? 'Local Storage'
@@ -279,6 +302,7 @@ export function useStorageInspector({
       if (event.type === 'STORAGE:SYNCED') {
         if (isWithinLocalEcho) return;
         if (event.payload.tabId !== activeTabIdRef.current) return;
+        if (event.payload.origin !== targetRef.current?.expectedOrigin) return;
         scheduleExternalRefresh(event.payload.detail);
         return;
       }
@@ -294,289 +318,76 @@ export function useStorageInspector({
     await fetchSnapshot({ reasonNotice: '저장소 데이터를 새로고침했습니다.' });
   }, [fetchSnapshot]);
 
-  const saveWebItem = useCallback(
-    async (
-      area: WebStorageArea,
-      key: string,
-      value: string,
-      previousKey?: string,
-    ): Promise<StorageMutationOutcome> => {
-      if (activeTabId === undefined || !isInspectable) {
-        return { ok: false, error: '검사 가능한 활성 탭이 없습니다.' };
-      }
-
-      lastLocalMutationAtRef.current = Date.now();
-      setIsMutating(true);
-      setError(null);
-      try {
-        const res = await sendToBackground('STORAGE:SET_WEB_ITEM', {
-          tabId: activeTabId,
-          area,
-          key,
-          value,
-          previousKey,
-        });
-        lastLocalMutationAtRef.current = Date.now();
-
-        if (!res.ok) {
-          setError(res.error.message);
-          return { ok: false, error: res.error.message };
-        }
-
-        setSnapshot((prev) =>
-          prev && prev.tabId === activeTabId
-            ? {
-                ...prev,
-                [area]: res.data.entries,
-                errors: { ...prev.errors, [area]: undefined },
-                timestamp: res.data.timestamp,
-              }
-            : prev,
-        );
-        showNotice(
-          res.data.verified ? 'verified' : 'warn',
-          res.data.detail,
-          res.data.timestamp,
-        );
-        return { ok: true };
-      } finally {
-        setIsMutating(false);
-      }
-    },
-    [activeTabId, isInspectable, showNotice],
-  );
-
-  const deleteWebItem = useCallback(
-    async (
-      area: WebStorageArea,
-      key: string,
-    ): Promise<StorageMutationOutcome> => {
-      if (activeTabId === undefined || !isInspectable) {
-        return { ok: false, error: '검사 가능한 활성 탭이 없습니다.' };
-      }
-
-      lastLocalMutationAtRef.current = Date.now();
-      setIsMutating(true);
-      setError(null);
-      try {
-        const res = await sendToBackground('STORAGE:REMOVE_WEB_ITEM', {
-          tabId: activeTabId,
-          area,
-          key,
-        });
-        lastLocalMutationAtRef.current = Date.now();
-
-        if (!res.ok) {
-          setError(res.error.message);
-          return { ok: false, error: res.error.message };
-        }
-
-        setSnapshot((prev) =>
-          prev && prev.tabId === activeTabId
-            ? {
-                ...prev,
-                [area]: res.data.entries,
-                timestamp: res.data.timestamp,
-              }
-            : prev,
-        );
-        showNotice(
-          res.data.verified ? 'verified' : 'warn',
-          res.data.detail,
-          res.data.timestamp,
-        );
-        return { ok: true };
-      } finally {
-        setIsMutating(false);
-      }
-    },
-    [activeTabId, isInspectable, showNotice],
-  );
-
-  const clearWebArea = useCallback(
-    async (area: WebStorageArea): Promise<StorageMutationOutcome> => {
-      if (activeTabId === undefined || !isInspectable) {
-        return { ok: false, error: '검사 가능한 활성 탭이 없습니다.' };
-      }
-
-      lastLocalMutationAtRef.current = Date.now();
-      setIsMutating(true);
-      setError(null);
-      try {
-        const res = await sendToBackground('STORAGE:CLEAR_WEB_AREA', {
-          tabId: activeTabId,
-          area,
-        });
-        lastLocalMutationAtRef.current = Date.now();
-
-        if (!res.ok) {
-          setError(res.error.message);
-          return { ok: false, error: res.error.message };
-        }
-
-        setSnapshot((prev) =>
-          prev && prev.tabId === activeTabId
-            ? {
-                ...prev,
-                [area]: res.data.entries,
-                timestamp: res.data.timestamp,
-              }
-            : prev,
-        );
-        showNotice(
-          res.data.verified ? 'verified' : 'warn',
-          res.data.detail,
-          res.data.timestamp,
-        );
-        return { ok: true };
-      } finally {
-        setIsMutating(false);
-      }
-    },
-    [activeTabId, isInspectable, showNotice],
-  );
-
-  const saveCookie = useCallback(
-    async (
-      cookie: CookieWriteInput,
-      original?: CookieIdentifier,
-    ): Promise<StorageMutationOutcome> => {
-      if (activeTabId === undefined || !isInspectable) {
-        return { ok: false, error: '검사 가능한 활성 탭이 없습니다.' };
-      }
-
-      lastLocalMutationAtRef.current = Date.now();
-      setIsMutating(true);
-      setError(null);
-      try {
-        const res = await sendToBackground('STORAGE:SET_COOKIE', {
-          tabId: activeTabId,
-          cookie,
-          original,
-        });
-        lastLocalMutationAtRef.current = Date.now();
-
-        if (!res.ok) {
-          setError(res.error.message);
-          return { ok: false, error: res.error.message };
-        }
-
-        setSnapshot((prev) =>
-          prev && prev.tabId === activeTabId
-            ? {
-                ...prev,
-                cookies: res.data.cookies,
-                errors: { ...prev.errors, cookies: undefined },
-                timestamp: res.data.timestamp,
-              }
-            : prev,
-        );
-        showNotice(
-          res.data.expiredImmediately
-            ? 'warn'
-            : res.data.verified
-              ? 'verified'
-              : 'info',
-          res.data.detail,
-          res.data.timestamp,
-        );
-        return { ok: true };
-      } finally {
-        setIsMutating(false);
-      }
-    },
-    [activeTabId, isInspectable, showNotice],
-  );
-
-  const deleteCookie = useCallback(
-    async (cookie: StorageCookieItem): Promise<StorageMutationOutcome> => {
-      if (activeTabId === undefined || !isInspectable) {
-        return { ok: false, error: '검사 가능한 활성 탭이 없습니다.' };
-      }
-
-      lastLocalMutationAtRef.current = Date.now();
-      setIsMutating(true);
-      setError(null);
-      try {
-        const res = await sendToBackground('STORAGE:REMOVE_COOKIE', {
-          tabId: activeTabId,
-          cookie: {
-            name: cookie.name,
-            domain: cookie.domain,
-            path: cookie.path,
-            secure: cookie.secure,
-            hostOnly: cookie.hostOnly,
-            storeId: cookie.storeId,
-            partitionKey: cookie.partitionKey,
-          },
-        });
-        lastLocalMutationAtRef.current = Date.now();
-
-        if (!res.ok) {
-          setError(res.error.message);
-          return { ok: false, error: res.error.message };
-        }
-
-        setSnapshot((prev) =>
-          prev && prev.tabId === activeTabId
-            ? {
-                ...prev,
-                cookies: res.data.cookies,
-                timestamp: res.data.timestamp,
-              }
-            : prev,
-        );
-        showNotice(
-          res.data.verified ? 'verified' : 'warn',
-          res.data.detail,
-          res.data.timestamp,
-        );
-        return { ok: true };
-      } finally {
-        setIsMutating(false);
-      }
-    },
-    [activeTabId, isInspectable, showNotice],
-  );
-
-  const clearCookies = useCallback(async (): Promise<StorageMutationOutcome> => {
-    if (activeTabId === undefined || !isInspectable) {
-      return { ok: false, error: '검사 가능한 활성 탭이 없습니다.' };
+  const hasSnapshot = snapshot !== null;
+  const mutate = useCallback(async (
+    send: (target: StorageTarget) => Promise<MessageResponse<WebStorageMutationResult | CookieMutationResult>>,
+    unverifiedNotice: 'info' | 'warn' = 'warn',
+  ): Promise<StorageMutationOutcome> => {
+    if (!target || target !== targetRef.current || !hasSnapshot) {
+      return { ok: false, error: '현재 사이트의 저장소를 다시 확인하세요.' };
+    }
+    if (pendingMutation.current) {
+      return { ok: false, error: '저장소 변경이 진행 중입니다.' };
     }
 
+    pendingMutation.current = target;
     lastLocalMutationAtRef.current = Date.now();
     setIsMutating(true);
     setError(null);
     try {
-      const res = await sendToBackground('STORAGE:CLEAR_COOKIES', {
-        tabId: activeTabId,
-      });
+      const res = await send(target);
+      if (target !== targetRef.current) {
+        return { ok: false, error: '대상 사이트가 변경되었습니다.' };
+      }
       lastLocalMutationAtRef.current = Date.now();
-
       if (!res.ok) {
         setError(res.error.message);
         return { ok: false, error: res.error.message };
       }
 
-      setSnapshot((prev) =>
-        prev && prev.tabId === activeTabId
-          ? {
-              ...prev,
-              cookies: res.data.cookies,
-              timestamp: res.data.timestamp,
-            }
-          : prev,
-      );
-      showNotice(
-        res.data.verified ? 'verified' : 'warn',
-        res.data.detail,
-        res.data.timestamp,
-      );
+      const data = res.data;
+      const area = 'entries' in data ? data.area : 'cookies';
+      setSnapshot((prev) => {
+        if (prev?.tabId !== target.tabId || prev.origin !== target.expectedOrigin) return prev;
+        return {
+          ...prev,
+          [area]: 'entries' in data ? data.entries : data.cookies,
+          errors: { ...prev.errors, [area]: undefined },
+          timestamp: data.timestamp,
+        };
+      });
+      const expired = 'expiredImmediately' in data && data.expiredImmediately;
+      const notice = expired ? 'warn' : data.verified ? 'verified' : unverifiedNotice;
+      showNotice(notice, data.detail, data.timestamp);
       return { ok: true };
     } finally {
-      setIsMutating(false);
+      if (pendingMutation.current === target) {
+        pendingMutation.current = null;
+        setIsMutating(false);
+      }
     }
-  }, [activeTabId, isInspectable, showNotice]);
+  }, [target, hasSnapshot, showNotice]);
+
+  const saveWebItem = (area: WebStorageArea, key: string, value: string, previousKey?: string) =>
+    mutate((target) => sendToBackground('STORAGE:SET_WEB_ITEM', { ...target, area, key, value, previousKey }));
+
+  const deleteWebItem = (area: WebStorageArea, key: string) =>
+    mutate((target) => sendToBackground('STORAGE:REMOVE_WEB_ITEM', { ...target, area, key }));
+
+  const clearWebArea = (area: WebStorageArea) =>
+    mutate((target) => sendToBackground('STORAGE:CLEAR_WEB_AREA', { ...target, area }));
+
+  const saveCookie = (cookie: CookieWriteInput, original?: CookieIdentifier) =>
+    mutate((target) => sendToBackground('STORAGE:SET_COOKIE', { ...target, cookie, original }), 'info');
+
+  const deleteCookie = (item: StorageCookieItem) => {
+    const { name, domain, path, secure, hostOnly, storeId, partitionKey } = item;
+    const cookie: CookieIdentifier = { name, domain, path, secure, hostOnly, storeId, partitionKey };
+    return mutate((target) => sendToBackground('STORAGE:REMOVE_COOKIE', { ...target, cookie }));
+  };
+
+  const clearCookies = () =>
+    mutate((target) => sendToBackground('STORAGE:CLEAR_COOKIES', target));
 
   useEffect(() => {
     if (snapshot) {
@@ -642,8 +453,8 @@ export function useStorageInspector({
     activeSubTab,
     setActiveSubTab,
     snapshot,
-    origin: snapshot?.origin || activeOrigin,
-    hostname: snapshot?.hostname || activeHostname,
+    origin: activeOrigin,
+    hostname: activeHostname,
     cookies,
     localStorageItems,
     sessionStorageItems,

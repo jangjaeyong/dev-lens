@@ -50,9 +50,13 @@ interface PageErrorResult {
  * Must NOT reference any outer variables or imports.
  */
 function pageReadWebStorage(
+  expectedOrigin: string,
   area: 'localStorage' | 'sessionStorage',
 ): PageReadResult | PageErrorResult {
   try {
+    if (window.location.origin !== expectedOrigin) {
+      return { ok: false, error: '대상 사이트가 변경되어 조회를 중단했습니다.' };
+    }
     const storage =
       area === 'localStorage' ? window.localStorage : window.sessionStorage;
     const entries: RawWebStorageEntry[] = [];
@@ -78,12 +82,16 @@ function pageReadWebStorage(
 }
 
 function pageSetWebStorageItem(
+  expectedOrigin: string,
   area: 'localStorage' | 'sessionStorage',
   key: string,
   value: string,
   previousKey: string | null,
 ): PageMutationResult | PageErrorResult {
   try {
+    if (window.location.origin !== expectedOrigin) {
+      return { ok: false, error: '대상 사이트가 변경되어 저장을 중단했습니다.' };
+    }
     const storage =
       area === 'localStorage' ? window.localStorage : window.sessionStorage;
     const oldValue = Storage.prototype.getItem.call(storage, key);
@@ -168,10 +176,14 @@ function pageSetWebStorageItem(
 }
 
 function pageRemoveWebStorageItem(
+  expectedOrigin: string,
   area: 'localStorage' | 'sessionStorage',
   key: string,
 ): PageMutationResult | PageErrorResult {
   try {
+    if (window.location.origin !== expectedOrigin) {
+      return { ok: false, error: '대상 사이트가 변경되어 삭제를 중단했습니다.' };
+    }
     const storage =
       area === 'localStorage' ? window.localStorage : window.sessionStorage;
     const oldValue = Storage.prototype.getItem.call(storage, key);
@@ -227,9 +239,13 @@ function pageRemoveWebStorageItem(
 }
 
 function pageClearWebStorageArea(
+  expectedOrigin: string,
   area: 'localStorage' | 'sessionStorage',
 ): PageMutationResult | PageErrorResult {
   try {
+    if (window.location.origin !== expectedOrigin) {
+      return { ok: false, error: '대상 사이트가 변경되어 전체 비우기를 중단했습니다.' };
+    }
     const storage =
       area === 'localStorage' ? window.localStorage : window.sessionStorage;
     const previousCount = storage.length;
@@ -369,6 +385,68 @@ function formatErrorMessage(err: unknown): string {
   return formatChromeError(err);
 }
 
+async function findExactCookie(
+  identity: CookieIdentifier,
+): Promise<chrome.cookies.Cookie | undefined> {
+  const candidates = await chrome.cookies.getAll({
+    name: identity.name,
+    domain: identity.domain.replace(/^\./, ''),
+    path: identity.path,
+    storeId: identity.storeId,
+    partitionKey: identity.partitionKey,
+  });
+  return candidates.find((cookie) => {
+    const storeId = identity.storeId ?? cookie.storeId;
+    return buildCookieId(cookie) === buildCookieId({ ...identity, storeId });
+  });
+}
+
+function cookieWriteDetails(
+  cookie: chrome.cookies.Cookie,
+  protocol: 'http:' | 'https:',
+): chrome.cookies.SetDetails {
+  return {
+    url: buildCookieUrl(cookie.domain, cookie.path, cookie.secure, protocol),
+    name: cookie.name,
+    value: cookie.value,
+    domain: cookie.hostOnly ? undefined : cookie.domain,
+    path: cookie.path,
+    secure: cookie.secure,
+    httpOnly: cookie.httpOnly,
+    sameSite: cookie.sameSite,
+    storeId: cookie.storeId,
+    partitionKey: cookie.partitionKey,
+    expirationDate: cookie.expirationDate,
+  };
+}
+
+function sameCookieSettings(a: chrome.cookies.Cookie, b: chrome.cookies.Cookie): boolean {
+  return (
+    a.value === b.value &&
+    a.secure === b.secure &&
+    a.httpOnly === b.httpOnly &&
+    a.sameSite === b.sameSite &&
+    a.expirationDate === b.expirationDate
+  );
+}
+
+async function restoreCanonicalizedCookie(
+  before: chrome.cookies.Cookie,
+  written: chrome.cookies.Cookie,
+  protocol: 'http:' | 'https:',
+): Promise<void> {
+  // Chrome can apply a Domain write for an IP, localhost or public suffix to the host-only source.
+  if (buildCookieId(before) !== buildCookieId(written) || sameCookieSettings(before, written)) return;
+  const observed = await findExactCookie(before);
+  if (!observed || !sameCookieSettings(observed, written)) return;
+
+  await chrome.cookies.set(cookieWriteDetails(before, protocol));
+  const restored = await findExactCookie(before);
+  if (!restored || !sameCookieSettings(restored, before)) {
+    throw new Error('원래 쿠키 값과 속성을 확인할 수 없습니다.');
+  }
+}
+
 class StorageManager {
   private initialized = false;
 
@@ -399,6 +477,7 @@ class StorageManager {
 
   private async resolveInspectableTab(
     tabId: number,
+    expectedOrigin: string,
   ): Promise<
     | { ok: true; tabId: number; windowId: number; url: URL }
     | { ok: false; response: MessageResponse<never> }
@@ -431,6 +510,12 @@ class StorageManager {
 
     try {
       const parsedUrl = new URL(tab.url);
+      if (parsedUrl.origin !== expectedOrigin) {
+        return {
+          ok: false,
+          response: fail('STORAGE_ERROR', '대상 사이트가 변경되었습니다. 현재 사이트의 저장소를 다시 확인하세요.'),
+        };
+      }
       return { ok: true, tabId: tab.tabId, windowId: tab.windowId, url: parsedUrl };
     } catch {
       return {
@@ -506,6 +591,7 @@ class StorageManager {
 
   private async readWebStorageArea(
     tabId: number,
+    expectedOrigin: string,
     area: WebStorageArea,
   ): Promise<{ entries: WebStorageItem[]; error?: string }> {
     try {
@@ -513,7 +599,7 @@ class StorageManager {
         target: { tabId },
         world: 'MAIN',
         func: pageReadWebStorage,
-        args: [area],
+        args: [expectedOrigin, area],
       });
 
       const first = results[0]?.result as
@@ -544,8 +630,8 @@ class StorageManager {
     }
   }
 
-  async getAll(tabId: number): Promise<MessageResponse<StorageSnapshot>> {
-    const resolved = await this.resolveInspectableTab(tabId);
+  async getAll(tabId: number, expectedOrigin: string): Promise<MessageResponse<StorageSnapshot>> {
+    const resolved = await this.resolveInspectableTab(tabId, expectedOrigin);
     if (!resolved.ok) return resolved.response;
 
     const errors: StorageAreaErrors = {};
@@ -558,9 +644,12 @@ class StorageManager {
           items: [] as StorageCookieItem[],
           error: formatErrorMessage(err),
         })),
-      this.readWebStorageArea(tabId, 'localStorage'),
-      this.readWebStorageArea(tabId, 'sessionStorage'),
+      this.readWebStorageArea(tabId, expectedOrigin, 'localStorage'),
+      this.readWebStorageArea(tabId, expectedOrigin, 'sessionStorage'),
     ]);
+
+    const current = await this.resolveInspectableTab(tabId, expectedOrigin);
+    if (!current.ok) return current.response;
 
     if (cookiesRes.error) errors.cookies = cookiesRes.error;
     if (localRes.error) errors.localStorage = localRes.error;
@@ -582,12 +671,13 @@ class StorageManager {
 
   async setWebStorageItem(
     tabId: number,
+    expectedOrigin: string,
     area: WebStorageArea,
     key: string,
     value: string,
     previousKey?: string,
   ): Promise<MessageResponse<WebStorageMutationResult>> {
-    const resolved = await this.resolveInspectableTab(tabId);
+    const resolved = await this.resolveInspectableTab(tabId, expectedOrigin);
     if (!resolved.ok) return resolved.response;
 
     if (!key) {
@@ -599,7 +689,7 @@ class StorageManager {
         target: { tabId },
         world: 'MAIN',
         func: pageSetWebStorageItem,
-        args: [area, key, value, previousKey ?? null],
+        args: [expectedOrigin, area, key, value, previousKey ?? null],
       });
 
       const outcome = results[0]?.result as
@@ -643,6 +733,7 @@ class StorageManager {
           type: 'STORAGE:SYNCED',
         payload: {
           tabId,
+          origin: expectedOrigin,
           area,
           action: 'set',
           detail,
@@ -658,10 +749,11 @@ class StorageManager {
 
   async removeWebStorageItem(
     tabId: number,
+    expectedOrigin: string,
     area: WebStorageArea,
     key: string,
   ): Promise<MessageResponse<WebStorageMutationResult>> {
-    const resolved = await this.resolveInspectableTab(tabId);
+    const resolved = await this.resolveInspectableTab(tabId, expectedOrigin);
     if (!resolved.ok) return resolved.response;
 
     try {
@@ -669,7 +761,7 @@ class StorageManager {
         target: { tabId },
         world: 'MAIN',
         func: pageRemoveWebStorageItem,
-        args: [area, key],
+        args: [expectedOrigin, area, key],
       });
 
       const outcome = results[0]?.result as
@@ -711,6 +803,7 @@ class StorageManager {
           type: 'STORAGE:SYNCED',
         payload: {
           tabId,
+          origin: expectedOrigin,
           area,
           action: 'remove',
           detail,
@@ -726,9 +819,10 @@ class StorageManager {
 
   async clearWebStorageArea(
     tabId: number,
+    expectedOrigin: string,
     area: WebStorageArea,
   ): Promise<MessageResponse<WebStorageMutationResult>> {
-    const resolved = await this.resolveInspectableTab(tabId);
+    const resolved = await this.resolveInspectableTab(tabId, expectedOrigin);
     if (!resolved.ok) return resolved.response;
 
     try {
@@ -736,7 +830,7 @@ class StorageManager {
         target: { tabId },
         world: 'MAIN',
         func: pageClearWebStorageArea,
-        args: [area],
+        args: [expectedOrigin, area],
       });
 
       const outcome = results[0]?.result as
@@ -777,6 +871,7 @@ class StorageManager {
           type: 'STORAGE:SYNCED',
         payload: {
           tabId,
+          origin: expectedOrigin,
           area,
           action: 'clear',
           detail,
@@ -795,10 +890,11 @@ class StorageManager {
 
   async setCookie(
     tabId: number,
+    expectedOrigin: string,
     input: CookieWriteInput,
     original?: CookieIdentifier,
   ): Promise<MessageResponse<CookieMutationResult>> {
-    const resolved = await this.resolveInspectableTab(tabId);
+    const resolved = await this.resolveInspectableTab(tabId, expectedOrigin);
     if (!resolved.ok) return resolved.response;
 
     const name = input.name.trim();
@@ -887,39 +983,20 @@ class StorageManager {
     }
 
     try {
-      const nextHostOnly = !isDomainCookie;
-      const identityChanged = Boolean(
-        original &&
-          (original.name !== name ||
-            original.domain.toLowerCase() !== rawDomain.toLowerCase() ||
-            original.path !== path ||
-            original.hostOnly !== nextHostOnly),
-      );
-      const onlyHostOnlyToggled = Boolean(
-        original &&
-          identityChanged &&
-          original.name === name &&
-          original.path === path &&
-          original.domain.replace(/^\./, '').toLowerCase() ===
-            cleanHost.toLowerCase(),
-      );
-
-      // When toggling hostOnly on the same host/path/name, remove the old cookie first
-      // so chrome.cookies.remove cannot collide with the newly created cookie.
-      if (original && onlyHostOnlyToggled) {
-        const removeUrl = buildCookieUrl(
-          original.domain,
-          original.path,
-          original.secure,
-        );
-        await chrome.cookies.remove({
-          url: removeUrl,
-          name: original.name,
-          storeId: original.storeId ?? storeId,
-          partitionKey: original.partitionKey,
-        });
-      }
-
+      const destination: CookieIdentifier = {
+        name,
+        domain: rawDomain,
+        path,
+        hostOnly: !isDomainCookie,
+        secure: input.secure,
+        storeId,
+        partitionKey,
+      };
+      const source = original && { ...original, storeId: original.storeId ?? storeId };
+      const moving = source && buildCookieId(source) !== buildCookieId(destination);
+      const oldCookie = moving ? await findExactCookie(source) : undefined;
+      const currentTab = await this.resolveInspectableTab(tabId, expectedOrigin);
+      if (!currentTab.ok) return currentTab.response;
       const created = await chrome.cookies.set(setDetails);
 
       if (!created && !isPastExpiration) {
@@ -929,19 +1006,41 @@ class StorageManager {
         );
       }
 
-      // If identity (name, domain, path) changed during edit, remove the original cookie after set succeeds
-      if (original && identityChanged && !onlyHostOnlyToggled) {
-        const removeUrl = buildCookieUrl(
-          original.domain,
-          original.path,
-          original.secure,
-        );
-        await chrome.cookies.remove({
-          url: removeUrl,
-          name: original.name,
-          storeId: original.storeId ?? storeId,
-          partitionKey: original.partitionKey,
-        });
+      if (moving) {
+        // Chromium may return the older same-name cookie from set(), even after a successful write.
+        const saved = await findExactCookie(destination);
+        if (isPastExpiration ? Boolean(saved) : saved?.value !== input.value) {
+          if (oldCookie && created?.value === input.value) {
+            try {
+              await restoreCanonicalizedCookie(oldCookie, created, fallbackProtocol);
+            } catch (err) {
+              return fail(
+                'STORAGE_ERROR',
+                `요청한 쿠키 범위가 적용되지 않았고 원본 복원에 실패했습니다: ${formatErrorMessage(err)}`,
+              );
+            }
+          }
+          return fail('STORAGE_ERROR', '요청한 범위에서 쿠키 변경을 확인할 수 없습니다. 도메인과 경로를 확인하세요.');
+        }
+
+        if (oldCookie) {
+          const tabBeforeExpiry = await this.resolveInspectableTab(tabId, expectedOrigin);
+          if (!tabBeforeExpiry.ok) return tabBeforeExpiry.response;
+
+          // remove({url, name}) can select the newly created cookie. Expire the exact old scope.
+          const expiryError = await chrome.cookies.set({
+            ...cookieWriteDetails(oldCookie, fallbackProtocol),
+            value: '',
+            expirationDate: 1,
+          }).then(() => '', formatErrorMessage);
+          if (await findExactCookie(source)) {
+            return fail(
+              'STORAGE_ERROR',
+              '새 쿠키 설정을 반영했지만 원본 쿠키를 제거하지 못했습니다.' +
+              (expiryError ? ` ${expiryError}` : ' 목록을 새로고침해 주세요.'),
+            );
+          }
+        }
       }
 
       const cookies = await this.listCookiesForTab(tabId, resolved.url);
@@ -957,6 +1056,7 @@ class StorageManager {
             type: 'STORAGE:SYNCED',
           payload: {
             tabId,
+            origin: expectedOrigin,
             area: 'cookies',
             action: 'set',
             detail,
@@ -974,10 +1074,7 @@ class StorageManager {
       }
 
       const verifiedCookie = cookies.find(
-        (c) =>
-          c.name === name &&
-          c.path === path &&
-          c.domain.toLowerCase() === (created?.domain ?? rawDomain).toLowerCase() &&
+        (c) => c.id === buildCookieId({ ...destination, storeId: storeId ?? c.storeId }) &&
           c.value === input.value,
       );
 
@@ -998,6 +1095,7 @@ class StorageManager {
           type: 'STORAGE:SYNCED',
         payload: {
           tabId,
+          origin: expectedOrigin,
           area: 'cookies',
           action: 'set',
           detail,
@@ -1019,14 +1117,17 @@ class StorageManager {
 
   async removeCookie(
     tabId: number,
+    expectedOrigin: string,
     identifier: CookieIdentifier,
   ): Promise<MessageResponse<CookieMutationResult>> {
-    const resolved = await this.resolveInspectableTab(tabId);
+    const resolved = await this.resolveInspectableTab(tabId, expectedOrigin);
     if (!resolved.ok) return resolved.response;
 
     try {
       const storeId =
         identifier.storeId ?? (await this.resolveCookieStoreId(tabId));
+      const current = await this.resolveInspectableTab(tabId, expectedOrigin);
+      if (!current.ok) return current.response;
       const removeUrl = buildCookieUrl(
         identifier.domain,
         identifier.path,
@@ -1065,6 +1166,7 @@ class StorageManager {
           type: 'STORAGE:SYNCED',
         payload: {
           tabId,
+          origin: expectedOrigin,
           area: 'cookies',
           action: 'remove',
           detail,
@@ -1085,12 +1187,14 @@ class StorageManager {
     }
   }
 
-  async clearCookies(tabId: number): Promise<MessageResponse<CookieMutationResult>> {
-    const resolved = await this.resolveInspectableTab(tabId);
+  async clearCookies(tabId: number, expectedOrigin: string): Promise<MessageResponse<CookieMutationResult>> {
+    const resolved = await this.resolveInspectableTab(tabId, expectedOrigin);
     if (!resolved.ok) return resolved.response;
 
     try {
       const currentCookies = await this.listCookiesForTab(tabId, resolved.url);
+      const current = await this.resolveInspectableTab(tabId, expectedOrigin);
+      if (!current.ok) return current.response;
       let removedCount = 0;
 
       const results = await Promise.allSettled(
@@ -1131,6 +1235,7 @@ class StorageManager {
           type: 'STORAGE:SYNCED',
         payload: {
           tabId,
+          origin: expectedOrigin,
           area: 'cookies',
           action: 'clear',
           detail,

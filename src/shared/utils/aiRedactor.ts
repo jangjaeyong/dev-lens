@@ -204,17 +204,40 @@ function walkJsonValue(
   return value;
 }
 
+function redactFormBody(body: string, tracker: RedactionTracker): string {
+  const fields = new URLSearchParams();
+  let changed = false;
+  for (const [name, value] of new URLSearchParams(body)) {
+    let cleaned: string;
+    if (value && isSensitiveKeyName(name)) {
+      tracker.record(`form:${name}`);
+      cleaned = '<REDACTED>';
+    } else {
+      cleaned = redactFreeText(value, true, tracker);
+    }
+    fields.append(name, cleaned);
+    changed ||= cleaned !== value;
+  }
+  return changed ? fields.toString() : body;
+}
+
 export function redactAndTrimBody(
   rawBody: string | undefined,
   enabled: boolean,
   tracker: RedactionTracker,
-  options?: { maxChars?: number; maxArrayItems?: number },
+  options?: { maxChars?: number; maxArrayItems?: number; contentType?: string },
 ): string {
   if (!rawBody) return '';
   const maxChars = options?.maxChars ?? 6000;
   const maxArrayItems = options?.maxArrayItems ?? 4;
 
   const trimmed = rawBody.trim();
+  const mime = options?.contentType?.split(';', 1)[0].trim().toLowerCase();
+  if (enabled && mime === 'multipart/form-data') {
+    // Multipart captures can contain files and partial MIME sections.
+    tracker.record('multipart/form-data');
+    return '<REDACTED_MULTIPART_BODY>';
+  }
   if (
     (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
     (trimmed.startsWith('[') && trimmed.endsWith(']'))
@@ -232,7 +255,13 @@ export function redactAndTrimBody(
     }
   }
 
-  const cleaned = redactFreeText(rawBody, enabled, tracker);
+  const isForm =
+    mime === 'application/x-www-form-urlencoded' ||
+    ((!mime || mime === 'text/plain') && /^[^\s&=]+=[^\r\n]*$/.test(trimmed));
+  const cleaned =
+    enabled && isForm
+      ? redactFormBody(rawBody, tracker)
+      : redactFreeText(rawBody, enabled, tracker);
   if (cleaned.length > maxChars) {
     return `${cleaned.slice(0, maxChars)}\n... (truncated, original ${rawBody.length} chars)`;
   }

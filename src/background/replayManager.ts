@@ -1,4 +1,5 @@
 import {
+  createContentRequest,
   fail,
   isInspectableUrl,
   ok,
@@ -21,11 +22,20 @@ const NAV_LOAD_TIMEOUT_MS = 15000;
 const TRIGGERED_NAV_WAIT_MS = 2200;
 
 interface ActiveReplayJob {
+  replayId: number;
   tabId: number;
   windowId: number;
-  cancelled: boolean;
-  cancelResolvers: Set<() => void>;
+  controller: AbortController;
   snapshot: ReplayStateSnapshot;
+}
+
+async function cleanupReplay(job: ActiveReplayJob): Promise<void> {
+  // Deliver Stop immediately to the current document. If its script has gone
+  // away, there is no running DOM step there to cancel.
+  const message = createContentRequest('CONTENT:RECORDER_REPLAY_CLEANUP', {
+    replayId: job.replayId,
+  });
+  await chrome.tabs.sendMessage(job.tabId, message).catch(() => {});
 }
 
 function createIdleSnapshot(
@@ -60,18 +70,16 @@ function normalizeUrlForCompare(raw: string): string {
 }
 
 function cancellableSleep(job: ActiveReplayJob, ms: number): Promise<void> {
-  if (job.cancelled || ms <= 0) return Promise.resolve();
+  const { signal } = job.controller;
+  if (signal.aborted || ms <= 0) return Promise.resolve();
   return new Promise((resolve) => {
-    const onCancel = () => {
+    const finish = () => {
       clearTimeout(timer);
-      job.cancelResolvers.delete(onCancel);
+      signal.removeEventListener('abort', finish);
       resolve();
     };
-    const timer = setTimeout(() => {
-      job.cancelResolvers.delete(onCancel);
-      resolve();
-    }, ms);
-    job.cancelResolvers.add(onCancel);
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener('abort', finish, { once: true });
   });
 }
 
@@ -80,7 +88,8 @@ function waitForTabComplete(
   timeoutMs = NAV_LOAD_TIMEOUT_MS,
 ): Promise<boolean> {
   return new Promise((resolve) => {
-    if (job.cancelled) {
+    const { signal } = job.controller;
+    if (signal.aborted) {
       resolve(false);
       return;
     }
@@ -92,7 +101,7 @@ function waitForTabComplete(
       chrome.tabs.onUpdated.removeListener(onUpdated);
       chrome.tabs.onRemoved.removeListener(onRemoved);
       clearTimeout(timer);
-      job.cancelResolvers.delete(onCancel);
+      signal.removeEventListener('abort', onCancel);
       resolve(okVal);
     };
 
@@ -111,7 +120,7 @@ function waitForTabComplete(
     };
 
     const timer = setTimeout(() => finish(true), timeoutMs);
-    job.cancelResolvers.add(onCancel);
+    signal.addEventListener('abort', onCancel, { once: true });
     chrome.tabs.onUpdated.addListener(onUpdated);
     chrome.tabs.onRemoved.addListener(onRemoved);
 
@@ -143,7 +152,7 @@ async function waitForExpectedUrlOrNavigate(
   // If previous click/input may already be navigating, watch briefly before forcing tabs.update
   if (wasClickTriggered) {
     const deadline = Date.now() + TRIGGERED_NAV_WAIT_MS;
-    while (!job.cancelled && Date.now() < deadline) {
+    while (!job.controller.signal.aborted && Date.now() < deadline) {
       const currentTab = await getTabContext(job.tabId);
       if (!currentTab) {
         return { status: 'error', message: '재생 대상 탭이 닫혔습니다.' };
@@ -170,7 +179,7 @@ async function waitForExpectedUrlOrNavigate(
     }
   }
 
-  if (job.cancelled) {
+  if (job.controller.signal.aborted) {
     return { status: 'error', message: '재생이 중지되었습니다.' };
   }
 
@@ -187,6 +196,7 @@ async function waitForExpectedUrlOrNavigate(
 
 class ReplayManager {
   private initialized = false;
+  private lastReplayId = 0;
   private readonly activeJobs = new Map<number, ActiveReplayJob>();
   private readonly lastSnapshots = new Map<number, ReplayStateSnapshot>();
 
@@ -197,7 +207,7 @@ class ReplayManager {
     chrome.tabs.onRemoved.addListener((tabId) => {
       const job = this.activeJobs.get(tabId);
       if (job) {
-        this.cancelJobInternal(job);
+        job.controller.abort();
         this.activeJobs.delete(tabId);
       }
       this.lastSnapshots.delete(tabId);
@@ -228,14 +238,6 @@ class ReplayManager {
     );
   }
 
-  private cancelJobInternal(job: ActiveReplayJob): void {
-    job.cancelled = true;
-    for (const wake of job.cancelResolvers) {
-      wake();
-    }
-    job.cancelResolvers.clear();
-  }
-
   getState(tabId: number): ReplayStateSnapshot {
     const running = this.activeJobs.get(tabId);
     if (running) {
@@ -258,10 +260,6 @@ class ReplayManager {
     tabId: number,
     speed: ReplaySpeed = DEFAULT_REPLAY_SPEED,
   ): Promise<MessageResponse<ReplayStateSnapshot>> {
-    if (this.activeJobs.has(tabId)) {
-      return fail('RECORDER_ERROR', '이 탭에서 이미 액션 재생이 진행 중입니다.');
-    }
-
     const recorderState = await recorderManager.getState(tabId);
     if (recorderState.status !== 'idle') {
       return fail(
@@ -300,6 +298,9 @@ class ReplayManager {
       // Non-fatal
     }
 
+    if (this.activeJobs.has(tabId)) {
+      return fail('RECORDER_ERROR', '이 탭에서 이미 액션 재생이 진행 중입니다.');
+    }
     const actions = [...recorderState.actions];
     const stepResults: Record<string, ReplayStepResult> = {};
     for (const action of actions) {
@@ -320,11 +321,17 @@ class ReplayManager {
       message: `총 ${actions.length}개 액션 재생을 시작합니다 (${speed}x)...`,
     };
 
+    // A page may outlive its worker. Use the shared monotonic clock so it can
+    // discard stale commands even after a worker restart.
+    this.lastReplayId = Math.max(
+      performance.timeOrigin + performance.now(),
+      this.lastReplayId + 1,
+    );
     const job: ActiveReplayJob = {
+      replayId: this.lastReplayId,
       tabId,
       windowId: tab.windowId,
-      cancelled: false,
-      cancelResolvers: new Set(),
+      controller: new AbortController(),
       snapshot,
     };
 
@@ -346,13 +353,15 @@ class ReplayManager {
       return ok(this.getState(tabId));
     }
 
-    this.cancelJobInternal(job);
+    job.controller.abort();
+    await cleanupReplay(job);
+    if (this.activeJobs.get(tabId) !== job) return ok(this.getState(tabId));
+    this.activeJobs.delete(tabId);
     job.snapshot.status = 'stopped';
     job.snapshot.currentActionId = null;
     job.snapshot.message = '사용자가 재생을 중지했습니다.';
     this.emitState(job.windowId, job.snapshot);
 
-    await sendToContent(tabId, 'CONTENT:RECORDER_REPLAY_CLEANUP').catch(() => {});
     return ok(this.getState(tabId));
   }
 
@@ -387,10 +396,11 @@ class ReplayManager {
     actions: RecordedAction[],
   ): Promise<void> {
     const { tabId, snapshot } = job;
+    const { signal } = job.controller;
 
     try {
       for (let i = 0; i < actions.length; i += 1) {
-        if (job.cancelled) break;
+        if (signal.aborted) break;
 
         const action = actions[i];
         snapshot.currentIndex = i;
@@ -429,17 +439,19 @@ class ReplayManager {
               await waitForTabComplete(job);
               await cancellableSleep(job, 220);
             }
-            if (job.cancelled) break;
+            if (signal.aborted) break;
 
             const stepRes = await sendToContent(
               tabId,
               'CONTENT:RECORDER_REPLAY_STEP',
               {
+                replayId: job.replayId,
                 action,
                 stepNumber: i + 1,
                 totalSteps: actions.length,
                 speed: snapshot.speed,
               },
+              signal,
             );
 
             if (!stepRes.ok) {
@@ -450,7 +462,7 @@ class ReplayManager {
           }
         }
 
-        if (job.cancelled) break;
+        if (signal.aborted) break;
 
         snapshot.stepResults[action.id] = outcome;
         if (outcome.status === 'success') {
@@ -464,7 +476,7 @@ class ReplayManager {
         this.emitState(job.windowId, snapshot);
 
         // Natural clamped pacing before the next step
-        if (i < actions.length - 1 && !job.cancelled) {
+        if (i < actions.length - 1 && !signal.aborted) {
           const nextAction = actions[i + 1];
           const rawDelta = Math.max(0, nextAction.elapsedMs - action.elapsedMs);
           const clampedDelta = Math.min(
@@ -479,7 +491,7 @@ class ReplayManager {
         }
       }
 
-      if (!job.cancelled) {
+      if (!signal.aborted) {
         snapshot.currentActionId = null;
         if (snapshot.failedSteps > 0) {
           snapshot.status = 'error';
@@ -494,23 +506,19 @@ class ReplayManager {
         this.emitState(job.windowId, snapshot);
       }
     } catch (err) {
-      if (!job.cancelled) {
+      if (!signal.aborted) {
         snapshot.status = 'error';
         snapshot.currentActionId = null;
         snapshot.message = `재생 중 오류 발생: ${formatChromeError(err)}`;
         this.emitState(job.windowId, snapshot);
       }
     } finally {
-      if (this.activeJobs.get(tabId) === job) {
-        this.activeJobs.delete(tabId);
-      }
       // Keep final highlight visible briefly before cleaning overlay
-      if (!job.cancelled) {
+      if (!signal.aborted) {
+        this.activeJobs.delete(tabId);
         await new Promise((r) => setTimeout(r, 450));
+        await cleanupReplay(job);
       }
-      await sendToContent(tabId, 'CONTENT:RECORDER_REPLAY_CLEANUP').catch(
-        () => {},
-      );
     }
   }
 }

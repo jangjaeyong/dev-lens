@@ -15,6 +15,7 @@ import {
   redactUrl,
   type RedactionSummary,
 } from './aiRedactor';
+import { getHeaderValue } from './networkParser';
 import { formatDurationMs, formatTransferBytes } from './performanceUtils';
 import { formatElapsedTime } from './recorderExporter';
 
@@ -73,12 +74,14 @@ export function buildNetworkDiagnosePrompt(
   const safeResHeaders = redactHeaders(request.responseHeaders, redact, tracker);
   const safeQuery = redactQueryParams(request.queryParams, redact, tracker);
   const safeReqBody = redactAndTrimBody(request.requestBody, redact, tracker, {
+    contentType: getHeaderValue(request.requestHeaders, 'Content-Type'),
     maxChars: 3500,
     maxArrayItems: 3,
   });
   const safeResBody =
     responseBody && !responseBody.base64Encoded
       ? redactAndTrimBody(responseBody.body, redact, tracker, {
+          contentType: responseBody.mimeType,
           maxChars: 4500,
           maxArrayItems: 3,
         })
@@ -247,12 +250,14 @@ export function buildNetworkTsTypesPrompt(
 
   const safeUrl = redactUrl(request.url, redact, tracker);
   const safeReqBody = redactAndTrimBody(request.requestBody, redact, tracker, {
+    contentType: getHeaderValue(request.requestHeaders, 'Content-Type'),
     maxChars: 2500,
     maxArrayItems: 2,
   });
   const safeResBody =
     responseBody && !responseBody.base64Encoded
       ? redactAndTrimBody(responseBody.body, redact, tracker, {
+          contentType: responseBody.mimeType,
           maxChars: 6500,
           maxArrayItems: 3,
         })
@@ -522,6 +527,7 @@ export function buildRecorderBugReportPrompt(
     failedRequests.slice(0, 15).forEach((req, idx) => {
       const safeUrl = redactUrl(req.url, redact, tracker);
       const safeReqBody = redactAndTrimBody(req.requestBody, redact, tracker, {
+        contentType: getHeaderValue(req.requestHeaders, 'Content-Type'),
         maxChars: 500,
         maxArrayItems: 2,
       });

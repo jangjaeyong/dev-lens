@@ -146,7 +146,7 @@ export async function handleBackgroundRequest(
       if (typeof payload?.tabId !== 'number') {
         return fail('INVALID_MESSAGE', 'STORAGE:GET_ALL requires a valid tabId.');
       }
-      return storageManager.getAll(payload.tabId);
+      return storageManager.getAll(payload.tabId, payload.expectedOrigin);
     }
 
     case 'STORAGE:SET_WEB_ITEM': {
@@ -166,6 +166,7 @@ export async function handleBackgroundRequest(
       }
       return storageManager.setWebStorageItem(
         payload.tabId,
+        payload.expectedOrigin,
         payload.area,
         payload.key,
         payload.value,
@@ -189,6 +190,7 @@ export async function handleBackgroundRequest(
       }
       return storageManager.removeWebStorageItem(
         payload.tabId,
+        payload.expectedOrigin,
         payload.area,
         payload.key,
       );
@@ -207,7 +209,7 @@ export async function handleBackgroundRequest(
           'STORAGE:CLEAR_WEB_AREA requires tabId and area.',
         );
       }
-      return storageManager.clearWebStorageArea(payload.tabId, payload.area);
+      return storageManager.clearWebStorageArea(payload.tabId, payload.expectedOrigin, payload.area);
     }
 
     case 'STORAGE:SET_COOKIE': {
@@ -222,6 +224,7 @@ export async function handleBackgroundRequest(
       }
       return storageManager.setCookie(
         payload.tabId,
+        payload.expectedOrigin,
         payload.cookie,
         payload.original,
       );
@@ -237,7 +240,7 @@ export async function handleBackgroundRequest(
           'STORAGE:REMOVE_COOKIE requires tabId and cookie.',
         );
       }
-      return storageManager.removeCookie(payload.tabId, payload.cookie);
+      return storageManager.removeCookie(payload.tabId, payload.expectedOrigin, payload.cookie);
     }
 
     case 'STORAGE:CLEAR_COOKIES': {
@@ -250,7 +253,7 @@ export async function handleBackgroundRequest(
           'STORAGE:CLEAR_COOKIES requires a valid tabId.',
         );
       }
-      return storageManager.clearCookies(payload.tabId);
+      return storageManager.clearCookies(payload.tabId, payload.expectedOrigin);
     }
 
     // Feature 3: Performance Inspector (Navigation Timing, Paint/LCP, Resource Timing)

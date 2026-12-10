@@ -1,6 +1,11 @@
 export type StorageAreaTab = 'cookies' | 'localStorage' | 'sessionStorage';
 export type WebStorageArea = 'localStorage' | 'sessionStorage';
 
+export interface StorageTarget {
+  tabId: number;
+  expectedOrigin: string;
+}
+
 export type CookieSameSite = chrome.cookies.SameSiteStatus;
 
 export interface CookiePartitionKeyInfo {

@@ -129,7 +129,7 @@ export async function handleContentRequest(
       const payload = message.payload as
         | ContentRequestMap['CONTENT:RECORDER_REPLAY_STEP']['request']
         | undefined;
-      if (!payload?.action) {
+      if (!payload?.action || !Number.isFinite(payload.replayId)) {
         return fail(
           'INVALID_MESSAGE',
           'CONTENT:RECORDER_REPLAY_STEP requires action payload.',
@@ -140,7 +140,13 @@ export async function handleContentRequest(
     }
 
     case 'CONTENT:RECORDER_REPLAY_CLEANUP': {
-      return ok(cleanupReplayOverlay());
+      const payload = message.payload as
+        | ContentRequestMap['CONTENT:RECORDER_REPLAY_CLEANUP']['request']
+        | undefined;
+      if (!payload || !Number.isFinite(payload.replayId)) {
+        return fail('INVALID_MESSAGE', 'Replay cleanup requires a replayId.');
+      }
+      return ok(cleanupReplayOverlay(payload.replayId));
     }
 
     default: {

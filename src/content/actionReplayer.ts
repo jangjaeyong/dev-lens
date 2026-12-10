@@ -16,11 +16,22 @@ interface ReplayOverlayElements {
 
 let overlay: ReplayOverlayElements | null = null;
 let highlightClearTimer: number | null = null;
+let latestReplayId = 0;
+let replayController: AbortController | null = null;
+const REPLAY_STOPPED = '재생이 중지되었습니다.';
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
+async function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      window.clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, ms);
+    signal.addEventListener('abort', finish, { once: true });
   });
+  signal.throwIfAborted();
 }
 
 function ensureOverlay(): ReplayOverlayElements | null {
@@ -181,7 +192,11 @@ function triggerClickRipple(clientX: number, clientY: number): void {
   ui.rippleDot.classList.add('animate');
 }
 
-export function cleanupReplayOverlay(): { cleaned: true } {
+export function cleanupReplayOverlay(replayId: number): { cleaned: true } {
+  if (replayId < latestReplayId) return { cleaned: true };
+  latestReplayId = replayId;
+  replayController?.abort();
+  replayController = null;
   if (highlightClearTimer !== null) {
     window.clearTimeout(highlightClearTimer);
     highlightClearTimer = null;
@@ -200,6 +215,7 @@ export function cleanupReplayOverlay(): { cleaned: true } {
 
 async function waitForSelectorElement(
   selector: string,
+  signal: AbortSignal,
   timeoutMs = ELEMENT_WAIT_TIMEOUT_MS,
 ): Promise<{ ok: true; element: Element } | { ok: false; error: string }> {
   const deadline = Date.now() + timeoutMs;
@@ -216,7 +232,7 @@ async function waitForSelectorElement(
         error: `유효하지 않은 CSS Selector입니다: ${selector}`,
       };
     }
-    await sleep(ELEMENT_POLL_INTERVAL_MS);
+    await sleep(ELEMENT_POLL_INTERVAL_MS, signal);
   }
 
   return {
@@ -260,17 +276,17 @@ function dispatchValueEvents(el: Element, value: string): void {
   el.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));
 }
 
-async function scrollElementIntoCenter(el: Element): Promise<void> {
+async function scrollElementIntoCenter(el: Element, signal: AbortSignal): Promise<void> {
   try {
     el.scrollIntoView({
       behavior: 'smooth',
       block: 'center',
       inline: 'center',
     });
-    await sleep(160);
   } catch {
-    // Ignore scroll errors on non-scrollable frames
+    return;
   }
+  await sleep(160, signal);
 }
 
 /**
@@ -278,6 +294,26 @@ async function scrollElementIntoCenter(el: Element): Promise<void> {
  */
 export async function replayActionStep(
   payload: ContentReplayStepPayload,
+): Promise<ContentReplayStepResult> {
+  if (payload.replayId > latestReplayId) {
+    cleanupReplayOverlay(payload.replayId);
+    replayController = new AbortController();
+  }
+  if (payload.replayId !== latestReplayId || !replayController) {
+    return { status: 'error', message: REPLAY_STOPPED };
+  }
+  const { signal } = replayController;
+  try {
+    return await executeReplayAction(payload, signal);
+  } catch (err) {
+    if (signal.aborted) return { status: 'error', message: REPLAY_STOPPED };
+    throw err;
+  }
+}
+
+async function executeReplayAction(
+  payload: ContentReplayStepPayload,
+  signal: AbortSignal,
 ): Promise<ContentReplayStepResult> {
   const { action, stepNumber, totalSteps, speed } = payload;
   const visualPause = Math.max(80, Math.round(180 / speed));
@@ -290,11 +326,12 @@ export async function replayActionStep(
         top: action.scrollY,
         behavior: 'smooth',
       });
-      await sleep(visualPause);
+      await sleep(visualPause, signal);
       return { status: 'success' };
     }
 
-    const found = await waitForSelectorElement(action.selector);
+    const found = await waitForSelectorElement(action.selector, signal);
+    signal.throwIfAborted();
     if (!found.ok) {
       return { status: 'error', message: found.error };
     }
@@ -304,7 +341,7 @@ export async function replayActionStep(
       top: action.scrollY,
       behavior: 'smooth',
     });
-    await sleep(visualPause);
+    await sleep(visualPause, signal);
     return { status: 'success' };
   }
 
@@ -315,15 +352,18 @@ export async function replayActionStep(
 
   // Click / Input / Change require a target DOM element
   updateBadge(stepNumber, totalSteps, action.type.toUpperCase());
-  const lookup = await waitForSelectorElement(action.selector);
+  const lookup = await waitForSelectorElement(action.selector, signal);
+  signal.throwIfAborted();
   if (!lookup.ok) {
     return { status: 'error', message: lookup.error };
   }
 
   const el = lookup.element;
-  await scrollElementIntoCenter(el);
+  await scrollElementIntoCenter(el, signal);
+  signal.throwIfAborted();
   highlightElement(el, Math.max(320, Math.round(480 / speed)));
-  await sleep(Math.max(60, Math.round(120 / speed)));
+  await sleep(Math.max(60, Math.round(120 / speed)), signal);
+  signal.throwIfAborted();
 
   if (action.type === 'click') {
     const rect = el.getBoundingClientRect();

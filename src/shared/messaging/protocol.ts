@@ -39,6 +39,7 @@ import type {
   CookieWriteInput,
   StorageAreaTab,
   StorageSnapshot,
+  StorageTarget,
   WebStorageArea,
   WebStorageItem,
   WebStorageMutationResult,
@@ -138,12 +139,11 @@ export interface BackgroundRequestMap {
   };
   // Feature 2: Storage Inspector (Cookies, LocalStorage, SessionStorage)
   'STORAGE:GET_ALL': {
-    request: { tabId: number };
+    request: StorageTarget;
     response: StorageSnapshot;
   };
   'STORAGE:SET_WEB_ITEM': {
-    request: {
-      tabId: number;
+    request: StorageTarget & {
       area: WebStorageArea;
       key: string;
       value: string;
@@ -152,39 +152,33 @@ export interface BackgroundRequestMap {
     response: WebStorageMutationResult;
   };
   'STORAGE:REMOVE_WEB_ITEM': {
-    request: {
-      tabId: number;
+    request: StorageTarget & {
       area: WebStorageArea;
       key: string;
     };
     response: WebStorageMutationResult;
   };
   'STORAGE:CLEAR_WEB_AREA': {
-    request: {
-      tabId: number;
+    request: StorageTarget & {
       area: WebStorageArea;
     };
     response: WebStorageMutationResult;
   };
   'STORAGE:SET_COOKIE': {
-    request: {
-      tabId: number;
+    request: StorageTarget & {
       cookie: CookieWriteInput;
       original?: CookieIdentifier;
     };
     response: CookieMutationResult;
   };
   'STORAGE:REMOVE_COOKIE': {
-    request: {
-      tabId: number;
+    request: StorageTarget & {
       cookie: CookieIdentifier;
     };
     response: CookieMutationResult;
   };
   'STORAGE:CLEAR_COOKIES': {
-    request: {
-      tabId: number;
-    };
+    request: StorageTarget;
     response: CookieMutationResult;
   };
   // Feature 3: Performance Inspector (Navigation Timing, Paint/LCP, Resource Timing)
@@ -339,7 +333,7 @@ export interface ContentRequestMap {
     response: ContentReplayStepResult;
   };
   'CONTENT:RECORDER_REPLAY_CLEANUP': {
-    request: undefined;
+    request: { replayId: number };
     response: { cleaned: true };
   };
 }
@@ -576,6 +570,7 @@ export type BackgroundPushEvent =
       type: 'STORAGE:SYNCED';
       payload: {
         tabId: number;
+        origin: string;
         area: StorageAreaTab;
         action: 'set' | 'remove' | 'clear';
         detail: string;
