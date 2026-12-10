@@ -3,6 +3,8 @@ import type {
   ContentReplayStepResult,
 } from '@shared/types/recorder';
 
+import { ASSERTION_TIMEOUT_MS, type RecorderAssertion } from '@shared/types/recorder';
+
 const REPLAY_HOST_ATTR = 'data-devlens-replay-host';
 const ELEMENT_WAIT_TIMEOUT_MS = 5000;
 const ELEMENT_POLL_INTERVAL_MS = 100;
@@ -241,6 +243,28 @@ async function waitForSelectorElement(
   };
 }
 
+async function waitForAssertion(assertion: RecorderAssertion, signal: AbortSignal): Promise<ContentReplayStepResult> {
+  const deadline = Date.now() + ASSERTION_TIMEOUT_MS;
+  const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
+  while (Date.now() <= deadline) {
+    signal.throwIfAborted();
+    let element: Element | null;
+    try { element = document.querySelector(assertion.selector); }
+    catch { return { status: 'error', message: `유효하지 않은 CSS 선택자 · ${assertion.selector}` }; }
+    if (element) {
+      const rect = element.getBoundingClientRect();
+      const visible = rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility === 'visible';
+      if (visible && (assertion.condition === 'visible' ||
+          normalize(element instanceof HTMLElement ? element.innerText : element.textContent ?? '').includes(normalize(assertion.expectedText)))) {
+        return { status: 'success' };
+      }
+    }
+    await sleep(ELEMENT_POLL_INTERVAL_MS, signal);
+  }
+  const expected = assertion.condition === 'visible' ? '요소 표시' : `문구 “${assertion.expectedText}” 표시`;
+  return { status: 'error', message: `${ASSERTION_TIMEOUT_MS / 1000}초 동안 확인되지 않았습니다 · ${assertion.selector} · ${expected}` };
+}
+
 function setNativeControlValue(
   el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
   value: string,
@@ -317,6 +341,11 @@ async function executeReplayAction(
 ): Promise<ContentReplayStepResult> {
   const { action, stepNumber, totalSteps, speed } = payload;
   const visualPause = Math.max(80, Math.round(180 / speed));
+
+  if (action.type === 'assertion') {
+    updateBadge(stepNumber, totalSteps, '검증');
+    return waitForAssertion(action, signal);
+  }
 
   if (action.type === 'scroll') {
     updateBadge(stepNumber, totalSteps, 'SCROLL');

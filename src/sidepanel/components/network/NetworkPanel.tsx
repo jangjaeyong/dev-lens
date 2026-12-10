@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { NetworkResourceCategory } from '@shared/types/network';
 import type { TabContext } from '@shared/types/tab';
 import {
@@ -68,6 +68,10 @@ export function NetworkPanel({
     clearRequests,
     reloadResponseBody,
   } = inspector;
+
+  useEffect(() => {
+    if (!selectedRequest) setDetailExpanded(false);
+  }, [selectedRequest]);
 
   const isInspectable = Boolean(activeTab?.isInspectable);
   const hasActiveFilter =
@@ -271,7 +275,7 @@ export function NetworkPanel({
             : ''
         }`}
       >
-        {!detailExpanded && (
+        {(!detailExpanded || !selectedRequest) && (
           <div className="net-list-pane">
             <NetworkRequestList
               requests={filteredRequests}
@@ -289,6 +293,9 @@ export function NetworkPanel({
         {selectedRequest && (
           <NetworkDetailPanel
             request={selectedRequest}
+            baseline={inspector.baseline}
+            onPinResponse={() => { inspector.pinResponse(); setDetailExpanded(false); }}
+            onUnpinResponse={inspector.unpinResponse}
             responseBody={selectedResponseBody}
             isLoadingBody={isLoadingBody}
             expanded={detailExpanded}

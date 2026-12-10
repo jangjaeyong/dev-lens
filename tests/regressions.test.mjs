@@ -44,6 +44,14 @@ test('AI diagnosis masks repeated and encoded form fields before building the pr
   assert.match(masked.userPrompt, /theme=light/);
   assert.equal(masked.redaction.count, 2);
   assert.ok(build(false).userPrompt.includes(request.requestBody));
+  request.requestHeaders[0].value = 'text/plain';
+  request.requestBody = 'theme=light\r\npassword=first-example\r\nsecond-example\r\n';
+  assert.doesNotMatch(build(true).userPrompt, /first-example|second-example/);
+  assert.ok(build(false).userPrompt.includes('second-example'));
+  for (const body of ['password=head&tail-secret\r\n', 'password=head&tail-secret', 'account password=tail-secret\r\n']) {
+    request.requestBody = body;
+    assert.doesNotMatch(build(true).userPrompt, /tail-secret/);
+  }
 });
 
 test('Clear All checks the document origin again when the script actually runs', async () => {
@@ -96,6 +104,36 @@ test('a rejected host-to-domain cookie edit preserves the original cookie', asyn
   assert.deepEqual(jar, [original]);
 });
 
+test('a committed cookie move stays successful if only the final list refresh fails', async () => {
+  const { storageManager } = await modules.ssrLoadModule('/src/background/storageManager.ts');
+  const original = { name: 'theme', domain: 'a.example', path: '/', hostOnly: true, storeId: '0',
+    value: 'light', secure: true, httpOnly: false, sameSite: 'lax', session: true };
+  let jar = [original];
+  globalThis.chrome = {
+    tabs: { get: async () => tab },
+    cookies: {
+      getAll: async filter => {
+        if (!filter.name) throw Error('Snapshot temporarily unavailable');
+        return [...jar];
+      },
+      set: async details => {
+        if (details.expirationDate === 1) {
+          jar = jar.filter(cookie => cookie.path !== details.path);
+          return null;
+        }
+        const replacement = { ...original, path: details.path, value: details.value };
+        jar.push(replacement);
+        return replacement;
+      },
+    },
+  };
+  const result = await storageManager.setCookie(tab.id, origin, { ...original, path: '/new', value: 'dark' }, original);
+  assert.equal(result.ok, true);
+  assert.equal(result.data.verified, true);
+  assert.equal(result.data.refreshRequired, true);
+  assert.deepEqual(jar.map(cookie => [cookie.path, cookie.value]), [['/new', 'dark']]);
+});
+
 test('stopping a replay cancels the waiting step and lets a later replay proceed', async () => {
   const { replayActionStep, cleanupReplayOverlay } = await modules.ssrLoadModule('/src/content/actionReplayer.ts');
   let element = null;
@@ -140,6 +178,138 @@ test('simultaneous captures reserve the window once and release it after prepara
   await capture(8);
   assert.equal(preparations.length, 2);
   assert.equal(preparations[1], 8);
+});
+
+test('captured JSON distinguishes missing, null, type, array order and 64-bit ID changes', async () => {
+  const { parseCapturedJson, compareJson } = await modules.ssrLoadModule('/src/shared/utils/responseComparison.ts');
+  const body = text => ({ body: text, base64Encoded: false, mimeType: 'application/json', size: text.length });
+  const compare = (a, b, ignore = []) => {
+    const left = parseCapturedJson(body(a));
+    const right = parseCapturedJson(body(b));
+    assert.ok('value' in left && 'value' in right);
+    return compareJson(left.value, right.value, new Set(ignore));
+  };
+  const diff = compare(
+    '{"arr":[1,2],"tag":null,"id":9223372036854775806,"str":"35","timestamp":1,"nested":{"timestamp":1}}',
+    '{"arr":[2,1],"id":9223372036854775807,"str":35,"timestamp":2,"nested":{"timestamp":2},"a.b":true}',
+    ['timestamp'],
+  );
+  assert.deepEqual(diff.rows.map(row => [row.path, row.change]), [
+    ['$.arr[0]', '값 변경'], ['$.arr[1]', '값 변경'], ['$.tag', '삭제'], ['$.id', '값 변경'], ['$.str', '타입 변경'], ['$["a.b"]', '추가'],
+  ]);
+  assert.equal(diff.rows[3].after, '9223372036854775807');
+  assert.deepEqual(compare('{"a":0.0100,"b":1e9}', '{"b":1000000000,"a":1e-2}').rows, []);
+  assert.equal(compare('{"__proto__":false}', '{}').rows[0].change, '삭제');
+  assert.equal(compare('[]', JSON.stringify(Array.from({ length: 201 }, (_, i) => i))).limited, true);
+  for (const source of [undefined, body(''), body('{'), { ...body('[]'), truncated: true }, { ...body('[]'), fetchedFromUrl: true }]) {
+    assert.ok('reason' in parseCapturedJson(source));
+  }
+});
+
+test('older Chromium JSON parsers preserve long numeric tokens without confusing them with strings', async t => {
+  const { parseCapturedJson, compareJson } = await modules.ssrLoadModule('/src/shared/utils/responseComparison.ts');
+  const parse = JSON.parse;
+  t.mock.method(JSON, 'parse', (text, revive) => parse(text, revive && function(key, value) { return revive.call(this, key, value); }));
+  const read = value => parseCapturedJson({ body: value, mimeType: 'application/json' }).value;
+  const left = read('{"1":"n01","2":"s12","value":0.100000000000000001}');
+  const right = read('{"2":"s12","1":"n01","value":0.100000000000000002}');
+  const diff = compareJson(left, right, new Set());
+  assert.deepEqual(diff.rows.map(r => [r.path, r.before, r.after]), [['$.value', '0.100000000000000001', '0.100000000000000002']]);
+  assert.ok('reason' in parseCapturedJson({ body: '{1:2}' }));
+});
+
+test('a replay assertion waits for rendered text and cancellation interrupts the wait', async t => {
+  const { replayActionStep, cleanupReplayOverlay } = await modules.ssrLoadModule('/src/content/actionReplayer.ts');
+  class ElementFixture {
+    innerText = '';
+    getBoundingClientRect() { return { width: 100, height: 20 }; }
+  }
+  const el = new ElementFixture();
+  globalThis.HTMLElement = ElementFixture;
+  globalThis.getComputedStyle = () => ({ visibility: 'visible' });
+  t.after(() => { delete globalThis.HTMLElement; delete globalThis.getComputedStyle; });
+  globalThis.document = { documentElement: null, querySelector: () => el };
+  globalThis.window = { setTimeout, clearTimeout };
+  const step = { replayId: 33, stepNumber: 1, totalSteps: 1, speed: 2,
+    action: { type: 'assertion', condition: 'text', selector: '#message', expectedText: '저장 완료' } };
+  const pending = replayActionStep(step);
+  el.innerText = '저장\n  완료';
+  assert.equal((await pending).status, 'success');
+  globalThis.getComputedStyle = () => ({ visibility: 'hidden' });
+  const hidden = replayActionStep({ ...step, replayId: 34 });
+  cleanupReplayOverlay(34);
+  assert.equal((await hidden).status, 'error');
+});
+
+test('an inserted assertion persists at its anchor, exports to both runners and stops failed replays', async () => {
+  const id = 72;
+  const sample = { type: 'click', id: 'before', selector: '#save', tabId: id, tagName: 'button', timestamp: 200, elapsedMs: 40, url: origin, button: 0 };
+  const storageKey = 'devlens:recorder_sessions_v2';
+  let saved = { [storageKey]: { [id]: {
+    tabId: id, status: 'idle', actions: [sample, { ...sample, id: 'after' }], actionSeq: 2,
+  } } };
+  const sent = [];
+  let completeCleanup;
+  const cleaned = new Promise(resolve => { completeCleanup = resolve; });
+  globalThis.chrome = {
+    storage: { session: { get: async () => saved, set: async data => { saved = structuredClone(data); } } },
+    tabs: {
+      get: async () => ({ ...tab, id }),
+      sendMessage: async (_tab, msg) => {
+        if (msg.type.endsWith('CLEANUP')) { completeCleanup(); return { ok: true, data: { cleaned: true } }; }
+        const { action } = msg.payload;
+        sent.push(action.type);
+        return { ok: true, data: { status: action.type === 'assertion' ? 'error' : 'success' } };
+      },
+    },
+  };
+  const { handleBackgroundRequest } = await modules.ssrLoadModule('/src/background/router.ts');
+  const call = (type, payload) => handleBackgroundRequest({ type, payload, kind: 'request', target: 'background' });
+  const assertion = { selector: '[role="status"]', condition: 'text', expectedText: "Saved 'ok'" };
+  const inserted = await call('RECORDER:INSERT_ASSERTION', { tabId: id, afterActionId: 'before', assertion });
+  assert.equal(inserted.ok, true);
+  assert.deepEqual(inserted.data.actions.map(a => a.type), ['click', 'assertion', 'click']);
+  assert.equal(saved[storageKey][id].actions[1].elapsedMs, sample.elapsedMs);
+  const { generateExportCode, exportActionsAsJson } = await modules.ssrLoadModule('/src/shared/utils/recorderExporter.ts');
+  const actions = inserted.data.actions;
+  const opts = { maskPasswords: true };
+  assert.equal(JSON.parse(exportActionsAsJson(actions, opts)).actions[1].expectedText, assertion.expectedText);
+  for (const framework of ['playwright', 'puppeteer']) {
+    const code = generateExportCode(actions, framework, opts);
+    assert.ok(code.includes(JSON.stringify([assertion.selector, assertion.expectedText])));
+    assert.match(code, /expect\.poll|waitForFunction/);
+    new Script(code.replace(/^import .*$/gm, ''));
+  }
+  const navigation = { ...sample, type: 'navigation', navigationKind: 'spa', url: origin + '/saved' };
+  const withNavigation = [actions[0], actions[1], navigation];
+  assert.match(generateExportCode(withNavigation, 'playwright', opts), /toHaveURL/);
+  assert.match(generateExportCode(withNavigation, 'puppeteer', opts), /window.location.href === targetUrl/);
+  assert.equal((await call('RECORDER:REPLAY_START', { tabId: id, speed: 2 })).ok, true);
+  await cleaned;
+  const state = await call('RECORDER:REPLAY_GET_STATE', { tabId: id });
+  assert.equal(state.data.status, 'error');
+  assert.equal(state.data.stepResults.after.status, 'pending');
+  assert.deepEqual(sent, ['click', 'assertion']);
+
+  let entered, release;
+  const waiting = new Promise(resolve => { entered = resolve; });
+  const pendingResult = new Promise(resolve => { release = resolve; });
+  globalThis.chrome.tabs.sendMessage = async (_tab, message) => {
+    if (message.type.endsWith('CLEANUP')) {
+      release({ ok: true, data: { status: 'error' } });
+      return { ok: true };
+    }
+    if (message.payload.action.type === 'assertion') {
+      entered();
+      return pendingResult;
+    }
+    return { ok: true, data: { status: 'success' } };
+  };
+  await call('RECORDER:REPLAY_START', { tabId: id, speed: 2 });
+  await waiting;
+  const stopped = await call('RECORDER:REPLAY_STOP', { tabId: id });
+  assert.equal(stopped.data.stepResults[actions[1].id].status, 'stopped');
+  assert.equal(stopped.data.stepResults.after.status, 'pending');
 });
 
 test('a clean watch build emits the classic content script declared in the manifest', async t => {

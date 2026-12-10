@@ -13,6 +13,7 @@ import type {
 } from '@shared/types/recorder';
 import { portHub } from './portHub';
 import { recorderManager } from './recorderManager';
+import { isLikelyTriggeredNavigation } from '@shared/utils/recorderExporter';
 import { formatChromeError, getTabContext, sendToContent } from './tabBridge';
 
 const DEFAULT_REPLAY_SPEED: ReplaySpeed = 1;
@@ -358,6 +359,10 @@ class ReplayManager {
     if (this.activeJobs.get(tabId) !== job) return ok(this.getState(tabId));
     this.activeJobs.delete(tabId);
     job.snapshot.status = 'stopped';
+    const activeStep = job.snapshot.currentActionId;
+    if (activeStep && job.snapshot.stepResults[activeStep]?.status === 'running') {
+      job.snapshot.stepResults[activeStep] = { status: 'stopped' };
+    }
     job.snapshot.currentActionId = null;
     job.snapshot.message = '사용자가 재생을 중지했습니다.';
     this.emitState(job.windowId, job.snapshot);
@@ -415,15 +420,7 @@ class ReplayManager {
         };
 
         if (action.type === 'navigation') {
-          const prev = i > 0 ? actions[i - 1] : null;
-          const wasClickTriggered = Boolean(
-            prev &&
-              action.navigationKind !== 'initial' &&
-              (prev.type === 'click' ||
-                prev.type === 'input' ||
-                prev.type === 'change') &&
-              action.timestamp - prev.timestamp <= 5000,
-          );
+          const wasClickTriggered = isLikelyTriggeredNavigation(actions, i);
           outcome = await waitForExpectedUrlOrNavigate(
             job,
             action.url,
@@ -475,6 +472,8 @@ class ReplayManager {
         }
         this.emitState(job.windowId, snapshot);
 
+        if (action.type === 'assertion' && outcome.status === 'error') break;
+
         // Natural clamped pacing before the next step
         if (i < actions.length - 1 && !signal.aborted) {
           const nextAction = actions[i + 1];
@@ -495,7 +494,10 @@ class ReplayManager {
         snapshot.currentActionId = null;
         if (snapshot.failedSteps > 0) {
           snapshot.status = 'error';
-          snapshot.message = `재생 완료 (성공 ${snapshot.completedSteps - snapshot.warningSteps} · 경고 ${snapshot.warningSteps} · 실패 ${snapshot.failedSteps})`;
+          const last = actions[snapshot.currentIndex];
+          snapshot.message = last?.type === 'assertion' && snapshot.stepResults[last.id]?.status === 'error'
+            ? `단계 ${snapshot.currentIndex + 1} 검증에 실패해 재생을 멈췄습니다.`
+            : `재생 완료 (성공 ${snapshot.completedSteps - snapshot.warningSteps} · 경고 ${snapshot.warningSteps} · 실패 ${snapshot.failedSteps})`;
         } else if (snapshot.warningSteps > 0) {
           snapshot.status = 'completed';
           snapshot.message = `재생 완료 (성공 ${snapshot.completedSteps - snapshot.warningSteps} · 경고 ${snapshot.warningSteps})`;

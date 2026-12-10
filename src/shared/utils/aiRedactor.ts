@@ -255,9 +255,23 @@ export function redactAndTrimBody(
     }
   }
 
+  const mayBePlainForm = !mime || mime === 'text/plain';
+  if (enabled && mayBePlainForm && (mime === 'text/plain' || /[\r\n]/.test(rawBody))) {
+    const hasSensitiveField = rawBody.split(/\r\n|[\r\n]/).some(line => {
+      const separator = line.indexOf('=');
+      if (separator < 0) return false;
+      if (isSensitiveKeyName(line.slice(0, separator).trim())) return true;
+      return Array.from(new URLSearchParams(line).keys()).some(name => isSensitiveKeyName(name.trim()));
+    });
+    if (hasSensitiveField) {
+      // Native text/plain forms allow embedded newlines in values; field boundaries are ambiguous.
+      tracker.record('text/plain form');
+      return '<REDACTED_FORM_BODY>';
+    }
+  }
   const isForm =
     mime === 'application/x-www-form-urlencoded' ||
-    ((!mime || mime === 'text/plain') && /^[^\s&=]+=[^\r\n]*$/.test(trimmed));
+    (mayBePlainForm && /^[^\s&=]+=[^\r\n]*$/.test(trimmed));
   const cleaned =
     enabled && isForm
       ? redactFormBody(rawBody, tracker)

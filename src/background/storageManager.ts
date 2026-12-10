@@ -1043,7 +1043,19 @@ class StorageManager {
         }
       }
 
-      const cookies = await this.listCookiesForTab(tabId, resolved.url);
+      let cookies: StorageCookieItem[];
+      try {
+        cookies = await this.listCookiesForTab(tabId, resolved.url);
+      } catch (err) {
+        // The write has already completed. Only the inspector snapshot needs a retry.
+        return ok({
+          tabId,
+          verified: Boolean(moving),
+          refreshRequired: true,
+          timestamp: Date.now(),
+          detail: `쿠키 "${name}" 변경은 적용되었습니다. 목록 갱신 오류: ${formatErrorMessage(err)}`,
+        });
+      }
       const timestamp = Date.now();
 
       if (isPastExpiration) {

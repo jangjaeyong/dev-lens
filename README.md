@@ -6,12 +6,11 @@
 
 **Chrome Side Panel 기반 올인원 프론트엔드 개발자 도구 확장 프로그램**
 
-네트워크 캡처·정적 파일 미리보기 · 스토리지 편집 · 성능 분석 · 전체 화면 캡처 · 브라우저 액션 녹화/재생/MP4 영상 공유를  
-Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 사용하세요.
+Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 HTTP 응답을 비교하고, 스토리지를 편집하고, 페이지 성능을 측정하세요. 전체 페이지를 캡처하거나 사용자 동작을 녹화해 화면 검증이 포함된 테스트로 내보낼 수 있습니다.
 
 <p>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-34D399?style=flat-square" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Privacy-100%25%20Local--Only-10B981?style=flat-square" alt="100% Local-Only" />
+  <img src="https://img.shields.io/badge/AI-Optional%20BYOK-10B981?style=flat-square" alt="Optional AI with your own API key" />
   <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Manifest V3" />
   <img src="https://img.shields.io/badge/Chrome-116%2B-34A853?style=flat-square" alt="Chrome 116+" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0b1120" alt="React 19" />
@@ -27,14 +26,11 @@ Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 �
 
 ---
 
-## 🔒 개인정보 보호 & 100% 로컬 전용 동작
+## 🔒 로컬 처리와 선택형 AI
 
-> [!IMPORTANT]
-> **DevLens는 100% 브라우저 로컬 환경에서만 동작하며, 어떠한 데이터도 외부 서버로 전송하지 않습니다.**
-
-- **외부 서버 · 텔레메트리 없음**: 네트워크 요청/응답 바디, 쿠키·스토리지, 성능 지표, 전체 화면 캡처 PNG, 액션 타임라인 및 MP4/WebM 녹화 영상은 모두 사용자의 브라우저 메모리 및 확장 프로그램 로컬 IndexedDB 내에서만 처리됩니다.
-- **명시적 사용자 제어**: 네트워크 캡처(`chrome.debugger`), 전체 화면 캡처, 액션/영상 녹화는 사용자가 직접 시작 버튼을 누른 현재 탭에서만 활성화되며, 중지하거나 탭을 닫으면 즉시 정리됩니다.
-- **비밀번호 자동 마스킹**: Recorder 탭은 `input[type="password"]` 및 비밀번호 자동완성 필드를 타임라인·JSON·Playwright/Puppeteer 코드에서 기본 마스킹 처리합니다.
+- **응답 비교와 Recorder 검증**은 브라우저 안에서 실행되며 API 키가 필요 없습니다.
+- **AI 분석**을 실행하면 확장이 해당 작업의 프롬프트를 선택한 제공사(Gemini, OpenAI 또는 Claude)로 전송합니다. 예를 들어 Network 요청 진단에는 요청·응답 정보가 포함될 수 있습니다. AI 설정에 입력한 키는 브라우저의 `chrome.storage.local`에 저장됩니다.
+- **민감정보 마스킹**은 기본으로 켜져 있습니다. AI 요청을 만들 때 비밀번호·토큰 필드를 가리고, 민감한 값의 경계를 구분하기 어려운 일반 텍스트 폼과 파일이 포함될 수 있는 multipart 본문은 생략합니다. Recorder는 비밀번호 입력을 타임라인과 내보낸 테스트 코드에서 기본으로 가립니다.
 
 ---
 
@@ -42,11 +38,11 @@ Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 �
 
 | 모듈 | 핵심 기능 | 주요 기술 |
 | :--- | :--- | :--- |
-| **🌐 Network** | 실시간 HTTP 요청/응답 캡처, JSON 트리 뷰어, **이미지·JS·CSS·HTML·폰트 정적 파일 미리보기** | `chrome.debugger` (CDP) |
+| **🌐 Network** | 실시간 HTTP 요청/응답 캡처, **HTTP 상태·JSON 필드 비교**, JSON 트리 뷰어, 정적 파일 미리보기 | `chrome.debugger` (CDP) |
 | **🗄️ Storage** | **Cookies · LocalStorage · SessionStorage** 조회, 검색, 추가/수정/삭제 및 전체 초기화 | `chrome.cookies`, Content Script |
 | **⚡ Performance** | **TTFB · FCP · LCP · DCL · Load** 핵심 지표, Navigation 구간 워터폴, 느린 리소스 분석 | PerformanceObserver, Navigation/Resource Timing |
 | **📸 Capture** | 스크롤 기반 **전체 페이지(Full-page) 고해상도 PNG 병합**, `fixed/sticky` 헤더 중복 방지 | `captureVisibleTab`, Offscreen Canvas |
-| **🎬 Recorder** | 클릭·입력·이동·스크롤 녹화, **브라우저 즉시 재생**, **표준 FastStart MP4 영상 녹화**, **Playwright/Puppeteer 코드 생성** | WebCodecs `VideoEncoder`, `mp4-muxer`, `tabCapture` |
+| **🎬 Recorder** | 클릭·입력·이동·스크롤 녹화 및 재생, **문구·요소 표시 검증**, FastStart MP4 녹화, Playwright/Puppeteer 코드 생성 | WebCodecs `VideoEncoder`, `mp4-muxer`, `tabCapture` |
 | **🪟 Workspace** | **브라우저 창·탭별 완전 독립 세션**, **새 창 분리(`↗`) / 오른쪽 다시 붙이기(`⇥`)**, 탭 전환 시 상태 유지 | `chrome.sidePanel`, `chrome.windows`, Port Hub |
 
 ---
@@ -62,7 +58,7 @@ Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 �
       <ul>
         <li><strong>실시간 캡처 & 로그 제어</strong>: <code>캡처 시작 / 중지</code>, <code>Clear</code>, 페이지 이동 시 로그를 유지하는 <code>Preserve</code> 옵션 지원</li>
         <li><strong>강력한 검색 & 9종 리소스 필터</strong>: URL, HTTP Method(<code>GET</code>/<code>POST</code>), 상태 코드(<code>404</code>, <code>4xx</code>, <code>5xx</code>), 쿼리 파라미터·바디 검색 및 <code>All</code> / <code>Fetch/XHR</code> / <code>Doc</code> / <code>JS</code> / <code>CSS</code> / <code>Img</code> / <code>Media</code> / <code>Font</code> / <code>Other</code> 필터</li>
-        <li><strong>상세 인스펙터 5개 탭</strong>: <code>General</code> · <code>Headers</code> · <code>Payload</code> · <code>Preview</code> · <code>Response</code> + JSON 자동 포맷팅 & 인터랙티브 트리 뷰어</li>
+        <li><strong>상세 인스펙터</strong>의 <code>General</code>, <code>Headers</code>, <code>Payload</code>, <code>Preview</code>, <code>Response</code>, <code>응답 비교</code> 탭에서 요청을 검사합니다.</li>
         <li><strong>🖼️ 정적 파일 미리보기 (<code>Preview</code>)</strong>:
           <ul>
             <li><strong>이미지 / SVG</strong>: 체커보드 배경, 줌, 원본 해상도 확인</li>
@@ -77,6 +73,14 @@ Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 �
     </td>
   </tr>
 </table>
+
+#### 두 API 응답 비교하기
+
+1. 같은 브라우저 탭에서 두 요청을 캡처합니다. 첫 요청의 상세 패널에서 **응답 비교 → 기준으로 고정**을 누릅니다.
+2. 목록에서 두 번째 요청을 선택합니다. HTTP 상태와 JSON 경로별 추가·삭제·타입·값 변경이 표시됩니다. 예를 들어 `"123"`에서 `123`으로 바뀌면 타입 변경이고, `null`이었던 필드가 사라지면 삭제입니다.
+3. 매번 바뀌는 값은 **비교에서 제외할 JSON 필드명**에 `timestamp, requestId`처럼 입력합니다. 모든 깊이에서 해당 이름을 제외하며, 배열은 인덱스 순서로 비교합니다.
+
+`Clear`를 누르거나 다른 브라우저 탭으로 전환하면 고정한 기준이 해제됩니다. 원본 JSON이 잘렸거나 본문을 읽을 수 없으면 HTTP 상태와 본문 비교가 어려운 이유를 표시합니다.
 
 ---
 
@@ -167,6 +171,14 @@ Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 바로 �
     </td>
   </tr>
 </table>
+
+#### 저장 버튼을 누른 뒤 완료 문구 검증하기
+
+1. 저장 버튼을 클릭하는 동작을 녹화하고 **정지** 또는 **일시정지**를 누릅니다.
+2. **검증 추가**를 눌러 저장 버튼을 클릭한 단계를 선택합니다. **화면에 문구 표시**를 고르고 기대 문구에 `저장 완료`를 입력한 뒤 **검증 단계 저장**을 누릅니다.
+3. 녹화를 정지한 상태에서 **재생**을 누릅니다. DevLens는 저장 버튼을 클릭한 뒤 최대 5초 동안 문구를 기다립니다. 성공하면 다음 단계로 넘어가고, 실패하면 그 자리에서 멈춥니다.
+
+문구 검색 범위를 좁히려면 CSS 선택자에 `[role="status"]`처럼 입력하세요. 첫 번째 일치 요소에서 문구를 찾으며, 선택자를 비우면 페이지 본문 전체를 확인합니다. **요소 표시** 조건은 지정한 요소가 화면에 표시되는지 검사합니다. 두 조건 모두 JSON과 Playwright·Puppeteer 테스트 코드에 포함됩니다.
 
 ---
 
@@ -285,12 +297,14 @@ npm run build
 4. 빌드된 **`dist/` 폴더** 선택
 5. Chrome 툴바에서 **DevLens 아이콘**을 클릭하면 오른쪽 Side Panel이 열립니다.
 
+이미 `dist/`를 로드했다면 새로 빌드한 뒤 `chrome://extensions`에서 DevLens 카드의 **새로고침**을 누르세요. 열어 둔 테스트 페이지도 새로고침하면 최신 Content Script가 적용됩니다.
+
 ### 개발 스크립트
 
 | 명령어 | 설명 |
 | :--- | :--- |
 | `npm run typecheck` | TypeScript 정적 타입 검사 (`src` + Vite 설정) |
-| `npm test` | AI 마스킹, Storage, 재생 중지, 캡처, 빌드 회귀 테스트 |
+| `npm test` | 응답 비교, Recorder 검증·중지, AI 마스킹, Storage, 캡처, 빌드 회귀 테스트 |
 | `npm run build` | 타입 검사 후 Side Panel, Background, Offscreen, Content Script 전체 프로덕션 빌드 |
 | `npm run build:watch` | 소스 변경 시 Content Script를 포함한 확장 프로그램 전체 자동 빌드 |
 
@@ -298,7 +312,7 @@ npm run build
 
 ## 🔐 Chrome Manifest V3 권한 안내
 
-모든 권한은 사용자가 요청한 로컬 디버깅 기능 수행 목적으로만 사용되며 외부 전송은 일체 없습니다.
+확장이 요청하는 권한과 각 권한을 사용하는 기능은 다음과 같습니다.
 
 | 권한 | 사용 목적 |
 | :--- | :--- |

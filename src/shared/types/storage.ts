@@ -90,12 +90,14 @@ export interface WebStorageMutationResult {
   detail: string;
 }
 
-export interface CookieMutationResult {
+export type CookieMutationResult = {
   tabId: number;
-  cookies: StorageCookieItem[];
   verified: boolean;
   expiredImmediately?: boolean;
   removedCount?: number;
   timestamp: number;
   detail: string;
-}
+} & (
+  | { cookies: StorageCookieItem[]; refreshRequired?: false }
+  | { refreshRequired: true }
+);

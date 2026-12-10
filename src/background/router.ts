@@ -381,6 +381,20 @@ export async function handleBackgroundRequest(
       return recorderManager.clear(payload.tabId);
     }
 
+    case 'RECORDER:INSERT_ASSERTION': {
+      const payload = message.payload as BackgroundRequestMap['RECORDER:INSERT_ASSERTION']['request'] | undefined;
+      const assertion = payload?.assertion;
+      if (typeof payload?.tabId !== 'number' || typeof payload.afterActionId !== 'string' ||
+          typeof assertion?.selector !== 'string' || !assertion.selector.trim() ||
+          !(assertion.condition === 'visible' || (assertion.condition === 'text' && typeof assertion.expectedText === 'string' && assertion.expectedText.trim()))) {
+        return fail('INVALID_MESSAGE', '검증할 단계, CSS 선택자와 기대 조건을 확인하세요.');
+      }
+      if (replayManager.getState(payload.tabId).status === 'running') {
+        return fail('RECORDER_ERROR', '재생을 중지한 뒤 검증 단계를 추가하세요.');
+      }
+      return recorderManager.insertAssertion(payload.tabId, payload.afterActionId, assertion);
+    }
+
     case 'RECORDER:DELETE_ACTION': {
       const payload = message.payload as
         | BackgroundRequestMap['RECORDER:DELETE_ACTION']['request']

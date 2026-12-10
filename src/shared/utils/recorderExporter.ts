@@ -1,4 +1,5 @@
 import type {
+  AssertionRecordedAction,
   ChangeRecordedAction,
   ExportFramework,
   InputRecordedAction,
@@ -10,6 +11,8 @@ import type {
 export interface ExportGeneratorOptions {
   maskPasswords: boolean;
 }
+
+import { ASSERTION_TIMEOUT_MS } from '../types/recorder';
 
 const MASK_CHAR = '•';
 const CODE_PASSWORD_FALLBACK = '********';
@@ -95,6 +98,9 @@ export function matchesRecorderFilter(
   ];
 
   switch (action.type) {
+    case 'assertion':
+      haystack.push('검증', action.selector, action.condition === 'text' ? action.expectedText : '요소 표시');
+      break;
     case 'click':
       haystack.push(
         action.selector,
@@ -149,6 +155,30 @@ function escapeComment(value: string): string {
   return value.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 72);
 }
 
+// Evaluate both visibility and rendered text in one poll, just as replay does.
+function assertionCode(action: AssertionRecordedAction, framework: ExportFramework): string[] {
+  const expected = action.condition === 'text' ? action.expectedText : null;
+  const args = JSON.stringify([action.selector, expected]);
+  const playwright = framework === 'playwright';
+  const indent = playwright ? '  ' : '    ';
+  const lines = [
+    playwright
+      ? 'await expect.poll(() => page.evaluate(([selector, expected]) => {'
+      : 'await page.waitForFunction(([selector, expected]) => {',
+    '  const el = document.querySelector(selector);',
+    '  if (!el) return false;',
+    '  const rect = el.getBoundingClientRect();',
+    "  if (!rect.width || !rect.height || getComputedStyle(el).visibility !== 'visible') return false;",
+    "  const normalize = text => text.replace(/\\s+/g, ' ').trim();",
+    "  const text = el instanceof HTMLElement ? el.innerText : el.textContent ?? '';",
+    '  return expected === null || normalize(text).includes(normalize(expected));',
+    playwright
+      ? `}, ${args}), { timeout: ${ASSERTION_TIMEOUT_MS} }).toBe(true);`
+      : `}, { timeout: ${ASSERTION_TIMEOUT_MS} }, ${args});`,
+  ];
+  return lines.map(line => indent + line);
+}
+
 function extractHostLabel(actions: RecordedAction[]): string {
   const firstUrl = actions[0]?.url;
   if (!firstUrl) return 'session';
@@ -159,7 +189,7 @@ function extractHostLabel(actions: RecordedAction[]): string {
   }
 }
 
-function isLikelyTriggeredNavigation(
+export function isLikelyTriggeredNavigation(
   actions: RecordedAction[],
   index: number,
 ): boolean {
@@ -168,7 +198,10 @@ function isLikelyTriggeredNavigation(
   if (current.navigationKind === 'initial') return false;
   if (index === 0) return false;
 
-  const prev = actions[index - 1];
+  // An inserted assertion observes the result of the preceding user action.
+  let previousIndex = index - 1;
+  while (previousIndex >= 0 && actions[previousIndex].type === 'assertion') previousIndex--;
+  const prev = actions[previousIndex];
   if (!prev) return false;
   const delta = current.timestamp - prev.timestamp;
   return (
@@ -204,6 +237,11 @@ export function exportActionsAsJson(
     };
 
     switch (action.type) {
+      case 'assertion':
+        return {
+          ...base, selector: action.selector, condition: action.condition,
+          ...(action.condition === 'text' ? { expectedText: action.expectedText } : {}),
+        };
       case 'click':
         return {
           ...base,
@@ -328,6 +366,9 @@ export function generatePlaywrightCode(
     const stamp = formatElapsedTime(action.elapsedMs);
 
     switch (action.type) {
+      case 'assertion':
+        lines.push(...assertionCode(action, 'playwright'));
+        break;
       case 'navigation': {
         const triggered = isLikelyTriggeredNavigation(actions, index);
         if (triggered) {
@@ -519,6 +560,9 @@ export function generatePuppeteerCode(
       const stamp = formatElapsedTime(action.elapsedMs);
 
       switch (action.type) {
+        case 'assertion':
+          lines.push(...assertionCode(action, 'puppeteer'));
+          break;
         case 'navigation': {
           const triggered = isLikelyTriggeredNavigation(actions, index);
           if (triggered) {

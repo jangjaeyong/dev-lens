@@ -20,11 +20,17 @@ import {
 import { JsonViewer } from './JsonViewer';
 import { StaticAssetPreview } from './StaticAssetPreview';
 
-export type DetailTab = 'general' | 'headers' | 'payload' | 'preview' | 'response';
+import type { PinnedResponse } from '@shared/utils/responseComparison';
+import { ResponseComparison } from './ResponseComparison';
+
+export type DetailTab = 'general' | 'headers' | 'payload' | 'preview' | 'response' | 'compare';
 
 interface NetworkDetailPanelProps {
   request: NetworkRequestRecord;
   responseBody?: NetworkResponseBodyResult;
+  baseline: PinnedResponse | null;
+  onPinResponse: () => void;
+  onUnpinResponse: () => void;
   isLoadingBody: boolean;
   expanded: boolean;
   onToggleExpand: () => void;
@@ -67,6 +73,9 @@ export function NetworkDetailPanel({
   onReloadBody,
   onAiDiagnose,
   onAiGenerateTypes,
+  baseline,
+  onPinResponse,
+  onUnpinResponse,
 }: NetworkDetailPanelProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('general');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -759,9 +768,11 @@ export function NetworkDetailPanel({
         >
           Response
         </button>
+        <button type="button" role="tab" aria-selected={activeTab === 'compare'} className={`detail-tab-btn ${activeTab === 'compare' ? 'active' : ''}`} onClick={() => setActiveTab('compare')}>응답 비교</button>
       </div>
 
       <div className="net-detail-body">
+        {activeTab === 'compare' && <ResponseComparison request={request} body={responseBody} baseline={baseline} onPin={onPinResponse} onUnpin={onUnpinResponse} />}
         {activeTab === 'general' && renderGeneralTab()}
         {activeTab === 'headers' && renderHeadersTab()}
         {activeTab === 'payload' && renderPayloadCookiesTab()}

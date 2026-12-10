@@ -44,6 +44,8 @@ function getBadgeMeta(type: RecordedAction['type']): {
   className: string;
 } {
   switch (type) {
+    case 'assertion':
+      return { label: '검증', className: 'rec-type-assertion' };
     case 'click':
       return { label: 'CLICK', className: 'rec-type-click' };
     case 'input':
@@ -81,6 +83,7 @@ export function RecorderTimelineItem({
   }, [replayStatus]);
 
   const selectorText =
+    action.type === 'assertion' ||
     action.type === 'click' ||
     action.type === 'input' ||
     action.type === 'change'
@@ -128,6 +131,7 @@ export function RecorderTimelineItem({
                   ▶ 실행 중
                 </span>
               )}
+              {replayStatus === 'stopped' && <span className="rec-replay-pill" title="이 단계에서 재생을 중지했습니다">중지됨</span>}
               {replayStatus === 'success' && (
                 <span
                   className="rec-replay-pill replay-ok"
@@ -250,6 +254,13 @@ export function RecorderTimelineItem({
                   </>
                 );
               })()}
+
+            {action.type === 'assertion' && (
+              <>
+                <code className="rec-selector-line">{action.selector}</code>
+                <div className="rec-step-subline">{action.condition === 'visible' ? '요소가 표시되어야 함' : `표시할 문구 · ${action.expectedText}`}</div>
+              </>
+            )}
 
             {action.type === 'navigation' && (
               <>

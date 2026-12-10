@@ -17,6 +17,7 @@ import type {
   ContentReplayStepPayload,
   ContentReplayStepResult,
   RawRecorderActionPayload,
+  RecorderAssertion,
   RecordedAction,
   RecorderOptions,
   RecorderStateSnapshot,
@@ -228,6 +229,10 @@ export interface BackgroundRequestMap {
   };
   'RECORDER:CLEAR': {
     request: { tabId: number };
+    response: RecorderStateSnapshot;
+  };
+  'RECORDER:INSERT_ASSERTION': {
+    request: { tabId: number; afterActionId: string; assertion: RecorderAssertion };
     response: RecorderStateSnapshot;
   };
   'RECORDER:DELETE_ACTION': {

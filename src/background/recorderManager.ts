@@ -6,6 +6,7 @@ import {
 } from '@shared/messaging';
 import type {
   RawRecorderActionPayload,
+  RecorderAssertion,
   RecordedAction,
   RecorderOptions,
   RecorderStateSnapshot,
@@ -573,6 +574,38 @@ class RecorderManager {
     const snapshot = this.buildSnapshot(session, '기록된 액션을 초기화했습니다.');
     this.broadcastState(session, '기록된 액션을 초기화했습니다.');
     return ok(snapshot);
+  }
+
+  async insertAssertion(
+    tabId: number,
+    afterActionId: string,
+    assertion: RecorderAssertion,
+  ): Promise<MessageResponse<RecorderStateSnapshot>> {
+    await this.ensureHydrated();
+    const session = this.sessions.get(tabId);
+    if (!session || session.status === 'recording') {
+      return fail('RECORDER_ERROR', '녹화를 정지하거나 일시정지한 뒤 검증을 추가하세요.');
+    }
+    const index = session.actions.findIndex(action => action.id === afterActionId);
+    if (index < 0) return fail('RECORDER_ERROR', '검증을 추가할 단계를 다시 선택하세요.');
+    if (session.actions.length >= MAX_RECORDED_ACTIONS_PER_TAB) {
+      return fail('RECORDER_ERROR', '단계 수 한도에 도달했습니다. 기존 단계를 정리한 뒤 추가하세요.');
+    }
+    const anchor = session.actions[index];
+    session.actionSeq += 1;
+    session.actions.splice(index + 1, 0, {
+      ...assertion,
+      type: 'assertion',
+      id: `rec-${tabId}-${session.actionSeq}-${Date.now()}`,
+      tabId,
+      url: anchor.url,
+      pageTitle: anchor.pageTitle,
+      timestamp: anchor.timestamp,
+      elapsedMs: anchor.elapsedMs,
+    });
+    this.persistToSession();
+    this.broadcastState(session);
+    return ok(this.buildSnapshot(session));
   }
 
   async deleteAction(

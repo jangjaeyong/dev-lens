@@ -393,6 +393,8 @@ function summarizeRecordedActions(
       const step = `#${idx + 1} [${formatElapsedTime(action.elapsedMs)}]`;
       const safeUrl = redactUrl(action.url, redact, tracker);
       switch (action.type) {
+        case 'assertion':
+          return `${step} ASSERT ${action.condition} selector=\`${redactFreeText(action.selector, redact, tracker)}\``;
         case 'navigation':
           return `${step} NAV (${action.navigationKind}) -> ${safeUrl}`;
         case 'click': {

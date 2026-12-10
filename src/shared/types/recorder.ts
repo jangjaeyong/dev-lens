@@ -1,6 +1,7 @@
 export type RecorderStatus = 'idle' | 'recording' | 'paused';
 
 export type RecordedActionType =
+  | 'assertion'
   | 'click'
   | 'input'
   | 'change'
@@ -8,6 +9,7 @@ export type RecordedActionType =
   | 'scroll';
 
 export type RecorderFilterType =
+  | 'assertion'
   | 'all'
   | 'click'
   | 'input'
@@ -93,7 +95,16 @@ export interface ScrollRecordedAction extends RecordedActionBase {
   selector?: string;
 }
 
+export type RecorderAssertion =
+  | { condition: 'visible'; selector: string }
+  | { condition: 'text'; selector: string; expectedText: string };
+
+export const ASSERTION_TIMEOUT_MS = 5000;
+
+export type AssertionRecordedAction = RecordedActionBase & RecorderAssertion & { type: 'assertion' };
+
 export type RecordedAction =
+  | AssertionRecordedAction
   | ClickRecordedAction
   | InputRecordedAction
   | ChangeRecordedAction
@@ -142,6 +153,7 @@ export type ReplayStatus =
 export type ReplaySpeed = 0.5 | 1 | 2;
 
 export type ReplayStepStatus =
+  | 'stopped'
   | 'pending'
   | 'running'
   | 'success'

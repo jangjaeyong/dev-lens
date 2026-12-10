@@ -346,6 +346,13 @@ export function useStorageInspector({
       }
 
       const data = res.data;
+      if ('refreshRequired' in data && data.refreshRequired) {
+        snapshotCacheRef.current.delete(target.tabId);
+        setSnapshot(null);
+        await fetchSnapshot();
+        if (target === targetRef.current) showNotice('warn', data.detail, data.timestamp);
+        return { ok: true };
+      }
       const area = 'entries' in data ? data.area : 'cookies';
       setSnapshot((prev) => {
         if (prev?.tabId !== target.tabId || prev.origin !== target.expectedOrigin) return prev;
@@ -366,7 +373,7 @@ export function useStorageInspector({
         setIsMutating(false);
       }
     }
-  }, [target, hasSnapshot, showNotice]);
+  }, [target, hasSnapshot, showNotice, fetchSnapshot]);
 
   const saveWebItem = (area: WebStorageArea, key: string, value: string, previousKey?: string) =>
     mutate((target) => sendToBackground('STORAGE:SET_WEB_ITEM', { ...target, area, key, value, previousKey }));

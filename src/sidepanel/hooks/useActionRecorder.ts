@@ -5,6 +5,7 @@ import type {
   RecordedAction,
   RecordedVideoAsset,
   RecorderFilterType,
+  RecorderAssertion,
   RecorderOptions,
   RecorderStateSnapshot,
   RecorderStatus,
@@ -618,6 +619,14 @@ export function useActionRecorder({
     }
   }, [connected, activeTabId, applySnapshot]);
 
+  const insertAssertion = async (afterActionId: string, assertion: RecorderAssertion) => {
+    if (!connected || activeTabId === undefined) return '대상 탭에 연결할 수 없습니다.';
+    const res = await sendToBackground('RECORDER:INSERT_ASSERTION', { tabId: activeTabId, afterActionId, assertion });
+    if (!res.ok) return res.error.message;
+    applySnapshot(res.data);
+    return null;
+  };
+
   const deleteAction = useCallback(
     async (actionId: string) => {
       if (!connected || activeTabId === undefined) {
@@ -684,6 +693,7 @@ export function useActionRecorder({
       input: 0,
       navigation: 0,
       scroll: 0,
+      assertion: 0,
     };
     for (const action of actions) {
       if (action.type === 'click') counts.click += 1;
@@ -691,6 +701,7 @@ export function useActionRecorder({
         counts.input += 1;
       } else if (action.type === 'navigation') counts.navigation += 1;
       else if (action.type === 'scroll') counts.scroll += 1;
+      else if (action.type === 'assertion') counts.assertion += 1;
     }
     return counts;
   }, [actions]);
@@ -839,6 +850,7 @@ export function useActionRecorder({
     setRecordScroll,
     clearActions,
     deleteAction,
+    insertAssertion,
     copyGeneratedCode,
     downloadJson,
     downloadSpecFile,

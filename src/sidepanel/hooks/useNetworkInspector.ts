@@ -9,6 +9,8 @@ import type { TabContext } from '@shared/types/tab';
 import { matchesNetworkFilter } from '@shared/utils/networkParser';
 import type { PushEventListener } from './useExtensionBridge';
 
+import type { PinnedResponse } from '@shared/utils/responseComparison';
+
 const MAX_UI_REQUESTS = 500;
 
 interface UseNetworkInspectorOptions {
@@ -22,7 +24,7 @@ export function useNetworkInspector({
   connected,
   subscribe,
 }: UseNetworkInspectorOptions) {
-  const [requests, setRequests] = useState<NetworkRequestRecord[]>([]);
+  const [storedRequests, setRequests] = useState<NetworkRequestRecord[]>([]);
   const [capturing, setCapturing] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [autoFollow, setAutoFollow] = useState(true);
@@ -40,8 +42,11 @@ export function useNetworkInspector({
     Record<string, NetworkResponseBodyResult>
   >({});
   const [loadingBodyId, setLoadingBodyId] = useState<string | null>(null);
+  const [pinnedResponse, setPinnedResponse] = useState<PinnedResponse | null>(null);
+  const logGeneration = useRef(0);
 
   const activeTabId = activeTab?.tabId;
+  const requests = useMemo(() => storedRequests.filter(request => request.tabId === activeTabId), [storedRequests, activeTabId]);
   const isInspectable = Boolean(activeTab?.isInspectable);
   const activeTabIdRef = useRef<number | undefined>(activeTabId);
   const prevTabIdRef = useRef<number | undefined>(undefined);
@@ -134,6 +139,8 @@ export function useNetworkInspector({
       if (event.type === 'NETWORK:CLEARED') {
         if (event.payload.tabId !== activeTabIdRef.current) return;
         cancelPendingUpdates();
+        logGeneration.current++;
+        setPinnedResponse(null);
         setRequests([]);
         setSelectedRequestId(null);
         setResponseBodies({});
@@ -150,7 +157,11 @@ export function useNetworkInspector({
     prevTabIdRef.current = activeTabId;
 
     if (tabChanged) {
+      logGeneration.current++;
+      setPinnedResponse(null);
       cancelPendingUpdates();
+      setRequests([]);
+      setIsToggling(false);
       setSelectedRequestId(null);
       setResponseBodies({});
       setLoadingBodyId(null);
@@ -177,17 +188,19 @@ export function useNetworkInspector({
     }
 
     const syncTab = async () => {
+      const stateGeneration = logGeneration.current;
       const stateRes = await sendToBackground('NETWORK:GET_STATE', {
         tabId: activeTabId,
       });
       if (cancelled) return;
 
       if (stateRes.ok) {
-        setRequests(stateRes.data.requests);
+        if (stateGeneration === logGeneration.current) setRequests(stateRes.data.requests);
         setCapturing(stateRes.data.capturing);
 
         if (autoFollow && !stateRes.data.capturing) {
           setIsToggling(true);
+          const startGeneration = logGeneration.current;
           const startRes = await sendToBackground('NETWORK:START_CAPTURE', {
             tabId: activeTabId,
           });
@@ -196,7 +209,7 @@ export function useNetworkInspector({
 
           if (startRes.ok) {
             setCapturing(startRes.data.attached);
-            setRequests(startRes.data.requests);
+            if (startGeneration === logGeneration.current) setRequests(startRes.data.requests);
             setCaptureError(null);
           } else {
             setCapturing(false);
@@ -233,6 +246,7 @@ export function useNetworkInspector({
 
   const startCapture = useCallback(async () => {
     if (activeTabId === undefined || !isInspectable) return;
+    const generation = logGeneration.current;
     setAutoFollow(true);
     setCaptureError(null);
     setStatusNotice(null);
@@ -241,9 +255,10 @@ export function useNetworkInspector({
       const res = await sendToBackground('NETWORK:START_CAPTURE', {
         tabId: activeTabId,
       });
+      if (activeTabId !== activeTabIdRef.current) return;
       if (res.ok) {
         setCapturing(res.data.attached);
-        setRequests(res.data.requests);
+        if (generation === logGeneration.current) setRequests(res.data.requests);
       } else {
         setCapturing(false);
         setCaptureError(res.error.message);
@@ -271,6 +286,8 @@ export function useNetworkInspector({
   }, [activeTabId]);
 
   const clearRequests = useCallback(async () => {
+    logGeneration.current++;
+    setPinnedResponse(null);
     cancelPendingUpdates();
     setRequests([]);
     setSelectedRequestId(null);
@@ -286,6 +303,7 @@ export function useNetworkInspector({
       if (!force && responseBodies[record.id]) {
         return;
       }
+      const generation = logGeneration.current;
       setLoadingBodyId(record.id);
       try {
         const res = await sendToBackground('NETWORK:GET_RESPONSE_BODY', {
@@ -293,6 +311,7 @@ export function useNetworkInspector({
           requestId: record.requestId,
           recordId: record.id,
         });
+        if (logGeneration.current !== generation) return;
         if (res.ok) {
           setResponseBodies((prev) => ({
             ...prev,
@@ -311,7 +330,7 @@ export function useNetworkInspector({
           }));
         }
       } finally {
-        setLoadingBodyId((curr) => (curr === record.id ? null : curr));
+        if (logGeneration.current === generation) setLoadingBodyId((curr) => (curr === record.id ? null : curr));
       }
     },
     [responseBodies],
@@ -379,6 +398,13 @@ export function useNetworkInspector({
     selectedRequestId,
     setSelectedRequestId,
     selectedResponseBody,
+    baseline: pinnedResponse?.request.tabId === activeTabId ? pinnedResponse : null,
+    unpinResponse: () => setPinnedResponse(null),
+    pinResponse: () => {
+      if (!selectedRequest || selectedRequest.tabId !== activeTabId || !selectedResponseBody || selectedRequest.state === 'pending') return;
+      const { id, tabId, wallTime, url, method, status } = selectedRequest;
+      setPinnedResponse({ request: { id, tabId, wallTime, url, method, status }, body: selectedResponseBody });
+    },
     isLoadingBody:
       selectedRequest !== null && loadingBodyId === selectedRequest.id,
     startCapture,

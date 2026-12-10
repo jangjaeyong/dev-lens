@@ -10,6 +10,7 @@ import { formatClockTimer } from '@shared/utils/recorderExporter';
 import type { useActionRecorder } from '../../hooks/useActionRecorder';
 import type { useAiAssistant } from '../../hooks/useAiAssistant';
 import { RecorderExportView } from './RecorderExportView';
+import { RecorderAssertionForm } from './RecorderAssertionForm';
 import { RecorderTimelineItem } from './RecorderTimelineItem';
 import { RecorderVideoView } from './RecorderVideoView';
 
@@ -35,6 +36,7 @@ const ACTION_TYPE_FILTERS: Array<{
   { id: 'input', label: 'Input' },
   { id: 'navigation', label: 'Nav' },
   { id: 'scroll', label: 'Scroll' },
+  { id: 'assertion', label: '검증' },
 ];
 
 const REPLAY_SPEEDS: ReplaySpeed[] = [0.5, 1, 2];
@@ -48,6 +50,7 @@ export function RecorderPanel({
 }: RecorderPanelProps) {
   const [subTab, setSubTab] = useState<RecorderSubTab>('timeline');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [assertionAnchor, setAssertionAnchor] = useState<string | null>(null);
   const timelineEndRef = useRef<HTMLDivElement | null>(null);
   const listScrollRef = useRef<HTMLDivElement | null>(null);
   const prevActionCountRef = useRef(0);
@@ -113,6 +116,7 @@ export function RecorderPanel({
   // Reset expanded timeline item when switching active browser tabs
   useEffect(() => {
     setExpandedId(null);
+    setAssertionAnchor(null);
   }, [activeTab?.tabId]);
 
   // Map action IDs to their true 1-based sequence index even when filtered
@@ -266,6 +270,16 @@ export function RecorderPanel({
           >
             <span aria-hidden="true">{isReplaying ? '■' : '▶'}</span>
             <span>{isReplaying ? '재생 중지' : '재생'}</span>
+          </button>
+
+          <button type="button" className="net-tool-btn"
+            disabled={!connected || isBusy || isRecording || isReplaying || !actions.length}
+            onClick={() => {
+              const anchor = actions.find(action => action.id === expandedId) ?? actions[actions.length - 1];
+              setSubTab('timeline');
+              setAssertionAnchor(anchor.id);
+            }}>
+            검증 추가
           </button>
 
           <button
@@ -591,6 +605,10 @@ export function RecorderPanel({
             </div>
           )}
 
+          {assertionAnchor && connected && !isRecording && !isReplaying && actions.some(action => action.id === assertionAnchor) && (
+            <RecorderAssertionForm key={assertionAnchor} actions={actions} initialStepId={assertionAnchor}
+              onSave={recorder.insertAssertion} onClose={() => setAssertionAnchor(null)} />
+          )}
           {/* Action Timeline Scroll List */}
           <div className="rec-list-scroll" ref={listScrollRef}>
             {!connected ? (
