@@ -1,5 +1,7 @@
 <div align="center">
 
+<p><strong>한국어</strong> / <a href="./README.en.md" lang="en">English</a></p>
+
 <img src="public/icons/icon128.png" alt="DevLens Logo" width="88" height="88" />
 
 # DevLens
@@ -25,6 +27,8 @@ Chrome 오른쪽 **Side Panel** 또는 **탭별 독립 새 창**에서 HTTP 응�
 </div>
 
 ---
+
+상단 **AI** 옆의 **한 / EN** 버튼으로 표시 언어를 바꿀 수 있습니다. 선택은 사이드 패널과 독립 창에 함께 적용되고 다음 실행에도 유지됩니다. AI 답변 언어는 AI 설정에서 별도로 선택합니다.
 
 ## 🔒 로컬 처리와 선택형 AI
 
@@ -304,7 +308,7 @@ npm run build
 | 명령어 | 설명 |
 | :--- | :--- |
 | `npm run typecheck` | TypeScript 정적 타입 검사 (`src` + Vite 설정) |
-| `npm test` | 응답 비교, Recorder 검증·중지, AI 마스킹, Storage, 캡처, 빌드 회귀 테스트 |
+| `npm test` | 언어 전환과 설정 유지, 응답 비교, Recorder 검증·중지, AI 마스킹, Storage, 캡처, 빌드 회귀 테스트 |
 | `npm run build` | 타입 검사 후 Side Panel, Background, Offscreen, Content Script 전체 프로덕션 빌드 |
 | `npm run build:watch` | 소스 변경 시 Content Script를 포함한 확장 프로그램 전체 자동 빌드 |
 

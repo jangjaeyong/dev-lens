@@ -1,3 +1,4 @@
+import { t, uiMessage } from '../../../shared/uiLanguage';
 import { useEffect, useState } from 'react';
 import type { NetworkResourceCategory } from '@shared/types/network';
 import type { TabContext } from '@shared/types/tab';
@@ -121,12 +122,12 @@ export function NetworkPanel({
             onClick={() => void (capturing ? stopCapture() : startCapture())}
             title={
               capturing
-                ? '네트워크 캡처 중지 (chrome.debugger 분리)'
-                : '네트워크 캡처 시작 (chrome.debugger 연결)'
+                ? t('네트워크 캡처 중지 (chrome.debugger 분리)', 'Stop capturing network requests (detach chrome.debugger)')
+                : t('네트워크 캡처 시작 (chrome.debugger 연결)', 'Start capturing network requests (attach chrome.debugger)')
             }
           >
             <span className={`rec-dot ${capturing ? 'live' : ''}`} />
-            <span>{capturing ? '캡처 중' : '캡처 시작'}</span>
+            <span>{capturing ? t('캡처 중', 'Capturing') : t('캡처 시작', 'Start capture')}</span>
           </button>
 
           <button
@@ -134,14 +135,14 @@ export function NetworkPanel({
             className="net-tool-btn"
             onClick={() => void clearRequests()}
             disabled={requests.length === 0}
-            title="요청 목록 초기화 (Clear)"
+            title={t('요청 목록 초기화 (Clear)', 'Clear the request list')}
           >
             Clear
           </button>
 
           <label
             className="net-preserve-toggle"
-            title="체크 해제 시 페이지 새로고침/이동 시 목록을 자동으로 초기화합니다"
+            title={t('체크 해제 시 페이지 새로고침/이동 시 목록을 자동으로 초기화합니다', 'Clear the list on reload or navigation when unchecked')}
           >
             <input
               type="checkbox"
@@ -158,26 +159,26 @@ export function NetworkPanel({
             onClick={handleToolbarAiDiagnose}
             title={
               requests.length === 0
-                ? '먼저 네트워크 요청을 캡처하면 AI 분석을 실행할 수 있습니다'
+                ? t('먼저 네트워크 요청을 캡처하면 AI 분석을 실행할 수 있습니다', 'Capture a request to enable AI analysis')
                 : selectedRequest
-                  ? '현재 선택한 요청을 AI로 상세 진단합니다 (JSON 응답은 상세 패널에서 TS/Zod 생성 가능)'
-                  : '캡처된 전체 네트워크 요청과 오류/병목을 AI로 종합 진단합니다'
+                  ? t('현재 선택한 요청을 AI로 상세 진단합니다 (JSON 응답은 상세 패널에서 TS/Zod 생성 가능)', 'Analyze the selected request. Generate TypeScript or Zod from a JSON response in the details panel.')
+                  : t('캡처된 전체 네트워크 요청과 오류/병목을 AI로 종합 진단합니다', 'Analyze captured requests for errors and bottlenecks with AI')
             }
           >
             <span aria-hidden="true">✦</span>
             <span>
               {selectedRequest
-                ? 'AI 요청 분석'
+                ? t('AI 요청 분석', 'Analyze request')
                 : failedRequestCount > 0
-                  ? `AI 에러 진단 (${failedRequestCount})`
-                  : 'AI 분석'}
+                  ? t(`AI 에러 진단 (${failedRequestCount})`, `Diagnose errors (${failedRequestCount})`)
+                  : t('AI 분석', 'AI analysis')}
             </span>
           </button>
         </div>
 
         <span
           className="net-count-summary"
-          title="필터링된 요청 수 / 전체 캡처된 요청 수"
+          title={t('필터링된 요청 수 / 전체 캡처된 요청 수', 'Matching requests / total captured requests')}
         >
           {hasActiveFilter
             ? `${filteredRequests.length} / ${requests.length}`
@@ -202,8 +203,8 @@ export function NetworkPanel({
                 setSearchQuery('');
               }
             }}
-            placeholder="URL, Method(POST), Status(404/4xx), 파라미터·바디 검색..."
-            aria-label="Filter network requests"
+            placeholder={t('URL, Method(POST), Status(404/4xx), 파라미터·바디 검색...', 'Search URL, method (POST), status (404/4xx), parameters, or body...')}
+            aria-label={t('네트워크 요청 필터', 'Filter network requests')}
             spellCheck={false}
           />
           {searchQuery && (
@@ -211,8 +212,8 @@ export function NetworkPanel({
               type="button"
               className="net-search-clear"
               onClick={() => setSearchQuery('')}
-              aria-label="Clear search query"
-              title="검색어 지우기"
+              aria-label={t('검색어 지우기', 'Clear search query')}
+              title={t('검색어 지우기', 'Clear search')}
             >
               ✕
             </button>
@@ -222,7 +223,7 @@ export function NetworkPanel({
         <div
           className="net-type-pills"
           role="group"
-          aria-label="Resource type filter"
+          aria-label={t('리소스 유형 필터', 'Resource type filter')}
         >
           {RESOURCE_FILTERS.map((f) => {
             const count = categoryCounts[f.id];
@@ -247,21 +248,21 @@ export function NetworkPanel({
       {/* Error / Status Banner */}
       {captureError && (
         <div className="net-banner banner-error" role="alert">
-          <span className="net-banner-text">{captureError}</span>
+          <span className="net-banner-text">{uiMessage(captureError)}</span>
           <button
             type="button"
             className="net-banner-retry"
             onClick={() => void startCapture()}
             disabled={isToggling}
           >
-            다시 시도
+            {t('다시 시도', 'Retry')}
           </button>
         </div>
       )}
 
       {!captureError && statusNotice && (
         <div className="net-banner banner-info" role="status">
-          <span className="net-banner-text">{statusNotice}</span>
+          <span className="net-banner-text">{uiMessage(statusNotice)}</span>
         </div>
       )}
 

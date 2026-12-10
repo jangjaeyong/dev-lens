@@ -1,3 +1,4 @@
+import { t } from '../../../shared/uiLanguage';
 import { useCallback } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { NetworkRequestRecord } from '@shared/types/network';
@@ -134,41 +135,40 @@ export function NetworkRequestList({
       <div className="net-empty-state">
         {!isInspectable ? (
           <>
-            <div className="net-empty-title">검사할 수 없는 페이지입니다</div>
+            <div className="net-empty-title">{t('검사할 수 없는 페이지입니다', 'This page cannot be inspected')}</div>
             <p className="net-empty-desc">
-              <code>http://</code> 또는 <code>https://</code> 웹 페이지 탭으로
-              이동하면 네트워크 요청이 실시간으로 캡처됩니다.
+              <code>http://</code>{t(' 또는 ', ' or ')}<code>https://</code>{t(' 웹 페이지 탭으로 이동하면 네트워크 요청이 실시간으로 캡처됩니다.', ' pages support live network capture.')}
             </p>
           </>
         ) : totalCount > 0 && hasActiveFilter ? (
           <>
-            <div className="net-empty-title">일치하는 요청이 없습니다</div>
+            <div className="net-empty-title">{t('일치하는 요청이 없습니다', 'No matching requests')}</div>
             <p className="net-empty-desc">
-              전체 {totalCount}건 중 현재 검색어 또는 리소스 필터와 일치하는
-              항목이 없습니다.
+              {t(
+                `전체 ${totalCount}건 중 현재 검색어 또는 리소스 필터와 일치하는 항목이 없습니다.`,
+                `No matches among ${totalCount} captured requests. Try changing your search or resource filter.`,
+              )}
             </p>
             <button
               type="button"
               className="net-btn-subtle"
               onClick={onResetFilters}
             >
-              필터 초기화
+              {t('필터 초기화', 'Reset filters')}
             </button>
           </>
         ) : capturing ? (
           <>
-            <div className="net-empty-title">네트워크 요청 대기 중...</div>
+            <div className="net-empty-title">{t('네트워크 요청 대기 중...', 'Waiting for network requests...')}</div>
             <p className="net-empty-desc">
-              현재 탭을 새로고침(F5)하거나 페이지에서 API/리소스 요청을 발생시키면
-              여기에 실시간으로 표시됩니다.
+              {t('현재 탭을 새로고침(F5)하거나 페이지에서 API/리소스 요청을 발생시키면 여기에 실시간으로 표시됩니다.', 'Reload the current tab (F5) or trigger an API or resource request to see it here.')}
             </p>
           </>
         ) : (
           <>
-            <div className="net-empty-title">캡처가 중지되어 있습니다</div>
+            <div className="net-empty-title">{t('캡처가 중지되어 있습니다', 'Capture is stopped')}</div>
             <p className="net-empty-desc">
-              상단의 <strong>캡처 시작</strong> 버튼을 눌러 현재 탭의 HTTP/HTTPS
-              요청 수집을 시작하세요.
+              {t('상단의 ', 'Select ')}<strong>{t('캡처 시작', 'Start capture')}</strong>{t(' 버튼을 눌러 현재 탭의 HTTP/HTTPS 요청 수집을 시작하세요.', ' to capture HTTP/HTTPS requests in the current tab.')}
             </p>
           </>
         )}
@@ -180,7 +180,7 @@ export function NetworkRequestList({
     <div
       className="net-list-container"
       role="listbox"
-      aria-label="Captured network requests"
+      aria-label={t('캡처된 네트워크 요청', 'Captured network requests')}
       tabIndex={0}
       onKeyDown={handleKeyDown}
     >

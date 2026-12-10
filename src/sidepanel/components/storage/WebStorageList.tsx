@@ -1,3 +1,4 @@
+import { t, uiMessage } from '../../../shared/uiLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { WebStorageArea, WebStorageItem } from '@shared/types/storage';
@@ -54,7 +55,7 @@ function WebItemEditor({
 }: WebItemEditorProps) {
   const [keyInput, setKeyInput] = useState(initialKey);
   const [valueInput, setValueInput] = useState(initialValue);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | { ko: string; en: string } | null>(null);
 
   const keyRef = useRef<HTMLInputElement>(null);
   const valueRef = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +98,7 @@ function WebItemEditor({
 
   const submit = async () => {
     if (!keyInput) {
-      setLocalError('Key를 입력하세요.');
+      setLocalError({ ko: 'Key를 입력하세요.', en: 'Enter a key.' });
       keyRef.current?.focus();
       return;
     }
@@ -135,10 +136,10 @@ function WebItemEditor({
       <div className="stg-editor-head">
         <span className="stg-editor-title">
           {mode === 'create'
-            ? `${areaLabel} 새 항목 추가`
-            : `항목 수정: ${initialKey}`}
+            ? t(`${areaLabel} 새 항목 추가`, `Add an item to ${areaLabel}`)
+            : t(`항목 수정: ${initialKey}`, `Edit item: ${initialKey}`)}
         </span>
-        <span className="stg-editor-shortcut">Ctrl+Enter 저장 · Esc 취소</span>
+        <span className="stg-editor-shortcut">{t('Ctrl+Enter 저장 · Esc 취소', 'Ctrl+Enter to save · Esc to cancel')}</span>
       </div>
 
       <div className="stg-form-stack">
@@ -146,7 +147,7 @@ function WebItemEditor({
           <div className="stg-field-label-row">
             <span className="stg-field-label">Key *</span>
             {willOverwrite && (
-              <span className="warn-chip">기존 Key 덮어쓰기</span>
+              <span className="warn-chip">{t('기존 Key 덮어쓰기', 'Overwrites existing key')}</span>
             )}
           </div>
           <input
@@ -155,7 +156,7 @@ function WebItemEditor({
             className="stg-input"
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            placeholder="예: theme, user_settings"
+            placeholder={t('예: theme, user_settings', 'e.g. theme, user_settings')}
             spellCheck={false}
           />
         </label>
@@ -170,14 +171,14 @@ function WebItemEditor({
                   className="stg-preset-btn"
                   onClick={handleFormatJson}
                 >
-                  JSON 정렬
+                  {t('JSON 정렬', 'Format JSON')}
                 </button>
                 <button
                   type="button"
                   className="stg-preset-btn"
                   onClick={handleCompactJson}
                 >
-                  한 줄 압축
+                  {t('한 줄 압축', 'Minify')}
                 </button>
               </div>
             )}
@@ -188,7 +189,7 @@ function WebItemEditor({
             rows={4}
             value={valueInput}
             onChange={(e) => setValueInput(e.target.value)}
-            placeholder="문자열 또는 JSON 값 입력"
+            placeholder={t('문자열 또는 JSON 값 입력', 'Enter a string or JSON value')}
             spellCheck={false}
           />
         </div>
@@ -196,7 +197,7 @@ function WebItemEditor({
 
       {localError && (
         <div className="stg-form-error" role="alert">
-          {localError}
+          {typeof localError === 'string' ? uiMessage(localError) : t(localError.ko, localError.en)}
         </div>
       )}
 
@@ -207,7 +208,7 @@ function WebItemEditor({
           onClick={onCancel}
           disabled={isMutating}
         >
-          취소
+          {t('취소', 'Cancel')}
         </button>
         <button
           type="submit"
@@ -215,10 +216,10 @@ function WebItemEditor({
           disabled={isMutating}
         >
           {isMutating
-            ? '반영 중...'
+            ? t('반영 중...', 'Saving...')
             : mode === 'create'
-              ? '항목 추가'
-              : '저장 및 반영'}
+              ? t('항목 추가', 'Add item')
+              : t('저장 및 반영', 'Save changes')}
         </button>
       </div>
     </form>
@@ -333,13 +334,13 @@ export function WebStorageList({
         <div className="net-empty-state">
           <div className="net-empty-title">
             {totalCount === 0
-              ? `${areaLabel}가 비어 있습니다`
-              : '검색 조건과 일치하는 항목이 없습니다'}
+              ? t(`${areaLabel}가 비어 있습니다`, `${areaLabel} is empty`)
+              : t('검색 조건과 일치하는 항목이 없습니다', 'No matching items')}
           </div>
           <p className="net-empty-desc">
             {totalCount === 0
-              ? `현재 페이지의 ${areaLabel}에 저장된 Key-Value 항목이 없습니다. 상단의 "+ 추가" 버튼으로 새 항목을 추가할 수 있습니다.`
-              : '다른 Key 또는 Value 키워드로 검색해 보세요.'}
+              ? t(`현재 페이지의 ${areaLabel}에 저장된 Key-Value 항목이 없습니다. 상단의 "+ 추가" 버튼으로 새 항목을 추가할 수 있습니다.`, `This page has no key-value pairs in ${areaLabel}. Select “+ Add” to create one.`)
+              : t('다른 Key 또는 Value 키워드로 검색해 보세요.', 'Try a different key or value.')}
           </p>
           {hasActiveFilter && (
             <button
@@ -347,12 +348,12 @@ export function WebStorageList({
               className="net-btn-subtle"
               onClick={onResetFilter}
             >
-              검색 초기화
+              {t('검색 초기화', 'Reset search')}
             </button>
           )}
         </div>
       ) : (
-        <div className="stg-items-list" role="list" aria-label={`${areaLabel} list`}>
+        <div className="stg-items-list" role="list" aria-label={areaLabel + t(' 목록', ' list')}>
           {items.map((item) => {
             const isEditingThis = editing?.key === item.key;
             const jsonInfo = tryPrettyFormatJson(item.value);
@@ -384,14 +385,14 @@ export function WebStorageList({
                 key={item.key}
                 className="stg-card"
                 role="listitem"
-                title="더블클릭하여 Key/Value 편집"
+                title={t('더블클릭하여 Key/Value 편집', 'Double-click to edit the key or value')}
               >
                 <div className="stg-card-head">
                   <button
                     type="button"
                     className="stg-key-trigger"
                     onDoubleClick={() => startEdit(item.key, 'key')}
-                    title={`${item.key} (더블클릭하여 Key 수정)`}
+                    title={t(`${item.key} (더블클릭하여 Key 수정)`, `${item.key} (double-click to edit the key)`)}
                   >
                     <span className="stg-key-text">{item.key}</span>
                     {jsonInfo.isJson && (
@@ -408,26 +409,26 @@ export function WebStorageList({
                       className="mini-action-btn"
                       onClick={() => startEdit(item.key, 'value')}
                       disabled={isMutating}
-                      title="항목 수정"
+                      title={t('항목 수정', 'Edit item')}
                     >
-                      수정
+                      {t('수정', 'Edit')}
                     </button>
                     <button
                       type="button"
                       className="mini-action-btn"
                       onClick={() => void handleCopy(item)}
-                      title="Value 복사"
+                      title={t('Value 복사', 'Copy value')}
                     >
-                      {copiedKey === item.key ? 'Copied' : '복사'}
+                      {copiedKey === item.key ? 'Copied' : t('복사', 'Copy')}
                     </button>
                     <button
                       type="button"
                       className="mini-action-btn stg-btn-danger-mini"
                       onClick={() => void onDeleteItem(item.key)}
                       disabled={isMutating}
-                      title="항목 삭제"
+                      title={t('항목 삭제', 'Delete item')}
                     >
-                      삭제
+                      {t('삭제', 'Delete')}
                     </button>
                   </div>
                 </div>
@@ -436,7 +437,7 @@ export function WebStorageList({
                   <div
                     className="stg-json-preview-wrap"
                     onDoubleClick={() => startEdit(item.key, 'value')}
-                    title="더블클릭하여 Value 수정"
+                    title={t('더블클릭하여 Value 수정', 'Double-click to edit the value')}
                   >
                     <JsonViewer formattedJson={jsonInfo.formatted} />
                   </div>
@@ -444,7 +445,7 @@ export function WebStorageList({
                   <div
                     className={`stg-value-box ${isLongValue && !isExpanded ? 'is-clamped' : ''}`}
                     onDoubleClick={() => startEdit(item.key, 'value')}
-                    title="더블클릭하여 Value 수정"
+                    title={t('더블클릭하여 Value 수정', 'Double-click to edit the value')}
                   >
                     {item.value === '' ? (
                       <span className="stg-empty-val">(empty string)</span>
@@ -461,10 +462,10 @@ export function WebStorageList({
                     onClick={() => toggleExpand(item.key)}
                   >
                     {isExpanded
-                      ? '접기'
+                      ? t('접기', 'Collapse')
                       : jsonInfo.isJson
-                        ? 'JSON 포맷 보기'
-                        : `전체 보기 (${item.value.length.toLocaleString()}자)`}
+                        ? t('JSON 포맷 보기', 'Show formatted JSON')
+                        : t(`전체 보기 (${item.value.length.toLocaleString()}자)`, `Show all (${item.value.length.toLocaleString()} characters)`)}
                   </button>
                 )}
               </article>

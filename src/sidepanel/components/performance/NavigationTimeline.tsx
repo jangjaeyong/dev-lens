@@ -1,3 +1,4 @@
+import { t } from '@shared/uiLanguage';
 import type { NavigationPhaseBreakdown } from '@shared/types/performance';
 import { formatDurationMs } from '@shared/utils/performanceUtils';
 
@@ -34,20 +35,20 @@ export function NavigationTimeline({ navigation }: NavigationTimelineProps) {
     { id: 'dns', label: 'DNS', ms: navigation.dns, color: '#38bdf8' },
     { id: 'tcp', label: 'TCP', ms: navigation.tcp, color: '#818cf8' },
     { id: 'tls', label: 'TLS', ms: navigation.tls, color: '#c084fc' },
-    { id: 'wait', label: 'TTFB 대기', ms: navigation.requestWait, color: '#34d399' },
+    { id: 'wait', label: t('TTFB 대기', 'Waiting (TTFB)'), ms: navigation.requestWait, color: '#34d399' },
     {
       id: 'download',
-      label: '응답 수신',
+      label: t('응답 수신', 'Response download'),
       ms: navigation.responseDownload,
       color: '#2dd4bf',
     },
     {
       id: 'dom',
-      label: 'DOM 처리',
+      label: t('DOM 처리', 'DOM processing'),
       ms: navigation.domProcessing,
       color: '#fbbf24',
     },
-    { id: 'load', label: 'Load 이벤트', ms: navigation.loadEvent, color: '#f87171' },
+    { id: 'load', label: t('Load 이벤트', 'Load event'), ms: navigation.loadEvent, color: '#f87171' },
   ];
 
   const sumPhases = phases.reduce((acc, p) => acc + p.ms, 0);
@@ -55,9 +56,9 @@ export function NavigationTimeline({ navigation }: NavigationTimelineProps) {
   const nonZeroPhases = phases.filter((p) => p.ms >= 0.5);
 
   return (
-    <section className="perf-section" aria-label="Navigation Timing Breakdown">
+    <section className="perf-section" aria-label={t('Navigation Timing 구간 분석', 'Navigation timing breakdown')}>
       <div className="perf-section-head">
-        <h3>Navigation Timing 구간 분석</h3>
+        <h3>{t('Navigation Timing 구간 분석', 'Navigation timing breakdown')}</h3>
         <div className="perf-nav-badges">
           <span className="perf-meta-chip">
             {formatNavType(navigation.navigationType)}
@@ -69,7 +70,7 @@ export function NavigationTimeline({ navigation }: NavigationTimelineProps) {
       </div>
 
       <div className="perf-timeline-card">
-        <div className="perf-waterfall-bar" role="img" aria-label="Navigation phases chart">
+        <div className="perf-waterfall-bar" role="img" aria-label={t('탐색 단계별 소요 시간', 'Time spent in each navigation phase')}>
           {nonZeroPhases.length === 0 ? (
             <div className="perf-waterfall-empty" />
           ) : (

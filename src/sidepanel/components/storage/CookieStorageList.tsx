@@ -1,3 +1,4 @@
+import { getUiLanguage, t } from '../../../shared/uiLanguage';
 import { useEffect, useState } from 'react';
 import type {
   CookieIdentifier,
@@ -133,13 +134,13 @@ export function CookieStorageList({
         <div className="net-empty-state">
           <div className="net-empty-title">
             {totalCount === 0
-              ? '저장된 쿠키가 없습니다'
-              : '검색 조건과 일치하는 쿠키가 없습니다'}
+              ? t('저장된 쿠키가 없습니다', 'No cookies stored')
+              : t('검색 조건과 일치하는 쿠키가 없습니다', 'No matching cookies')}
           </div>
           <p className="net-empty-desc">
             {totalCount === 0
-              ? `현재 도메인(${hostname || 'Origin'})에 설정된 쿠키가 없습니다. 상단의 "+ 추가" 버튼으로 새 쿠키를 생성할 수 있습니다.`
-              : '다른 Name, Value, Domain 또는 Path 키워드로 검색해 보세요.'}
+              ? t(`현재 도메인(${hostname || 'Origin'})에 설정된 쿠키가 없습니다. 상단의 "+ 추가" 버튼으로 새 쿠키를 생성할 수 있습니다.`, `No cookies are set for ${hostname || 'Origin'}. Select “+ Add” to create one.`)
+              : t('다른 Name, Value, Domain 또는 Path 키워드로 검색해 보세요.', 'Try a different name, value, domain, or path.')}
           </p>
           {hasActiveFilter && (
             <button
@@ -147,12 +148,12 @@ export function CookieStorageList({
               className="net-btn-subtle"
               onClick={onResetFilter}
             >
-              검색 초기화
+              {t('검색 초기화', 'Reset search')}
             </button>
           )}
         </div>
       ) : (
-        <div className="stg-items-list" role="list" aria-label="Cookies list">
+        <div className="stg-items-list" role="list" aria-label={t('쿠키 목록', 'Cookies list')}>
           {cookies.map((cookie) => {
             const isEditingThis = editing?.id === cookie.id;
             const isLongValue = cookie.value.length > 140;
@@ -180,14 +181,14 @@ export function CookieStorageList({
                 key={cookie.id}
                 className="stg-card"
                 role="listitem"
-                title="더블클릭하여 쿠키 편집"
+                title={t('더블클릭하여 쿠키 편집', 'Double-click to edit the cookie')}
               >
                 <div className="stg-card-head">
                   <button
                     type="button"
                     className="stg-key-trigger"
                     onDoubleClick={() => startEdit(cookie, 'name')}
-                    title={`${cookie.name} (더블클릭하여 Name 수정)`}
+                    title={t(`${cookie.name} (더블클릭하여 Name 수정)`, `${cookie.name} (double-click to edit the name)`)}
                   >
                     <span className="stg-key-text">{cookie.name}</span>
                   </button>
@@ -198,26 +199,26 @@ export function CookieStorageList({
                       className="mini-action-btn"
                       onClick={() => startEdit(cookie, 'value')}
                       disabled={isMutating}
-                      title="쿠키 속성 수정"
+                      title={t('쿠키 속성 수정', 'Edit cookie attributes')}
                     >
-                      수정
+                      {t('수정', 'Edit')}
                     </button>
                     <button
                       type="button"
                       className="mini-action-btn"
                       onClick={() => void handleCopyValue(cookie)}
-                      title="Value 복사"
+                      title={t('Value 복사', 'Copy value')}
                     >
-                      {copiedId === cookie.id ? 'Copied' : '복사'}
+                      {copiedId === cookie.id ? 'Copied' : t('복사', 'Copy')}
                     </button>
                     <button
                       type="button"
                       className="mini-action-btn stg-btn-danger-mini"
                       onClick={() => void onDeleteCookie(cookie)}
                       disabled={isMutating}
-                      title="쿠키 삭제"
+                      title={t('쿠키 삭제', 'Delete cookie')}
                     >
-                      삭제
+                      {t('삭제', 'Delete')}
                     </button>
                   </div>
                 </div>
@@ -225,7 +226,7 @@ export function CookieStorageList({
                 <div
                   className={`stg-value-box ${isLongValue && !isExpanded ? 'is-clamped' : ''}`}
                   onDoubleClick={() => startEdit(cookie, 'value')}
-                  title="더블클릭하여 Value 수정"
+                  title={t('더블클릭하여 Value 수정', 'Double-click to edit the value')}
                 >
                   {cookie.value === '' ? (
                     <span className="stg-empty-val">(empty)</span>
@@ -241,8 +242,8 @@ export function CookieStorageList({
                     onClick={() => toggleExpand(cookie.id)}
                   >
                     {isExpanded
-                      ? '접기'
-                      : `전체 보기 (${cookie.value.length.toLocaleString()}자)`}
+                      ? t('접기', 'Collapse')
+                      : t(`전체 보기 (${cookie.value.length.toLocaleString()}자)`, `Show all (${cookie.value.length.toLocaleString()} characters)`)}
                   </button>
                 )}
 
@@ -262,7 +263,7 @@ export function CookieStorageList({
                   <div
                     className="stg-meta-cell stg-meta-editable"
                     onDoubleClick={() => startEdit(cookie, 'path')}
-                    title={`Path: ${cookie.path} (더블클릭하여 수정)`}
+                    title={t(`Path: ${cookie.path} (더블클릭하여 수정)`, `Path: ${cookie.path} (double-click to edit)`)}
                   >
                     <span className="stg-meta-label">Path</span>
                     <span className="stg-meta-val kv-mono">{cookie.path}</span>
@@ -271,7 +272,7 @@ export function CookieStorageList({
                   <div
                     className="stg-meta-cell stg-meta-editable stg-meta-expires"
                     onDoubleClick={() => startEdit(cookie, 'expires')}
-                    title={`${formatCookieExpiresDetailed(cookie.expirationDate, cookie.session)} (더블클릭하여 수정)`}
+                    title={formatCookieExpiresDetailed(cookie.expirationDate, cookie.session, getUiLanguage()) + t(' (더블클릭하여 수정)', ' (double-click to edit)')}
                   >
                     <span className="stg-meta-label">Expires</span>
                     <span className="stg-meta-val kv-mono">
@@ -285,8 +286,8 @@ export function CookieStorageList({
                     className={`stg-flag-pill ${cookie.httpOnly ? 'flag-on-purple' : 'flag-off'}`}
                     title={
                       cookie.httpOnly
-                        ? 'HttpOnly: JavaScript(document.cookie)에서 접근 불가'
-                        : 'HttpOnly: 비활성'
+                        ? t('HttpOnly: JavaScript(document.cookie)에서 접근 불가', 'HttpOnly: Unavailable to JavaScript (document.cookie)')
+                        : t('HttpOnly: 비활성', 'HttpOnly: Off')
                     }
                   >
                     HttpOnly {cookie.httpOnly ? '✓' : '—'}
@@ -295,8 +296,8 @@ export function CookieStorageList({
                     className={`stg-flag-pill ${cookie.secure ? 'flag-on-green' : 'flag-off'}`}
                     title={
                       cookie.secure
-                        ? 'Secure: HTTPS 연결에서만 전송'
-                        : 'Secure: 비활성'
+                        ? t('Secure: HTTPS 연결에서만 전송', 'Secure: Sent only over HTTPS')
+                        : t('Secure: 비활성', 'Secure: Off')
                     }
                   >
                     Secure {cookie.secure ? '✓' : '—'}

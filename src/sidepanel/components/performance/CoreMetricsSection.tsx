@@ -1,3 +1,4 @@
+import { getUiLanguage, t } from '@shared/uiLanguage';
 import type {
   CoreMetricKey,
   PerformanceCoreMetrics,
@@ -24,31 +25,32 @@ interface MetricCardSpec {
 }
 
 export function CoreMetricsSection({ metrics }: CoreMetricsSectionProps) {
+  const good = t('양호', 'Good');
   const cards: MetricCardSpec[] = [
     {
       key: 'ttfb',
       shortLabel: 'TTFB',
       fullLabel: 'Time to First Byte',
       value: metrics.ttfb,
-      hint: `양호 ≤ ${METRIC_THRESHOLDS.ttfb.good}ms`,
+      hint: `${good} ≤ ${METRIC_THRESHOLDS.ttfb.good}ms`,
     },
     {
       key: 'fcp',
       shortLabel: 'FCP',
       fullLabel: 'First Contentful Paint',
       value: metrics.fcp,
-      hint: `양호 ≤ ${(METRIC_THRESHOLDS.fcp.good / 1000).toFixed(1)}s`,
+      hint: `${good} ≤ ${(METRIC_THRESHOLDS.fcp.good / 1000).toFixed(1)}s`,
     },
     {
       key: 'lcp',
       shortLabel: 'LCP',
       fullLabel: 'Largest Contentful Paint',
       value: metrics.lcp,
-      hint: `양호 ≤ ${(METRIC_THRESHOLDS.lcp.good / 1000).toFixed(1)}s`,
+      hint: `${good} ≤ ${(METRIC_THRESHOLDS.lcp.good / 1000).toFixed(1)}s`,
       extra: metrics.lcpElement
-        ? `요소: ${metrics.lcpElement}`
+        ? `${t('요소', 'Element')}: ${metrics.lcpElement}`
         : metrics.lcp === null
-          ? '새로고침 재측정 권장'
+          ? t('새로고침 재측정 권장', 'Reload to measure')
           : undefined,
     },
     {
@@ -56,21 +58,21 @@ export function CoreMetricsSection({ metrics }: CoreMetricsSectionProps) {
       shortLabel: 'DCL',
       fullLabel: 'DOMContentLoaded',
       value: metrics.domContentLoaded,
-      hint: `양호 ≤ ${(METRIC_THRESHOLDS.dcl.good / 1000).toFixed(1)}s`,
+      hint: `${good} ≤ ${(METRIC_THRESHOLDS.dcl.good / 1000).toFixed(1)}s`,
     },
     {
       key: 'load',
       shortLabel: 'Load',
       fullLabel: 'Load Time',
       value: metrics.loadTime,
-      hint: `양호 ≤ ${(METRIC_THRESHOLDS.load.good / 1000).toFixed(1)}s`,
+      hint: `${good} ≤ ${(METRIC_THRESHOLDS.load.good / 1000).toFixed(1)}s`,
     },
   ];
 
   return (
-    <section className="perf-section" aria-label="Core Loading Metrics">
+    <section className="perf-section" aria-label={t('핵심 로딩 지표', 'Core loading metrics')}>
       <div className="perf-section-head">
-        <h3>핵심 로딩 지표</h3>
+        <h3>{t('핵심 로딩 지표', 'Core loading metrics')}</h3>
         <span className="perf-section-sub">Navigation · Paint · Web Vitals</span>
       </div>
 
@@ -78,7 +80,7 @@ export function CoreMetricsSection({ metrics }: CoreMetricsSectionProps) {
         {cards.map((card) => {
           const rating = ratePerformanceMetric(card.key, card.value);
           const percent = computeMetricBarPercent(card.key, card.value);
-          const ratingText = getRatingLabel(rating);
+          const ratingText = getRatingLabel(rating, getUiLanguage());
 
           return (
             <article

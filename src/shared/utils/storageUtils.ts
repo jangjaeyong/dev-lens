@@ -105,15 +105,16 @@ export function formatCookieExpires(
 export function formatCookieExpiresDetailed(
   expirationDate?: number,
   session?: boolean,
+  language: 'ko' | 'en' = 'ko',
 ): string {
   if (session || expirationDate === undefined || !Number.isFinite(expirationDate)) {
-    return 'Session (브라우저 종료 시 만료)';
+    return language === 'en' ? 'Session (expires when the browser closes)' : 'Session (브라우저 종료 시 만료)';
   }
   const date = new Date(expirationDate * 1000);
   if (Number.isNaN(date.getTime())) {
     return 'Session';
   }
-  return `${date.toLocaleString()} (UTC: ${date.toISOString()})`;
+  return `${date.toLocaleString(language)} (UTC: ${date.toISOString()})`;
 }
 
 /**

@@ -36,18 +36,18 @@ export function formatClockTimer(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function getNavigationKindLabel(kind: NavigationActionKind): string {
+export function getNavigationKindLabel(kind: NavigationActionKind, language: 'ko' | 'en' = 'ko'): string {
   switch (kind) {
     case 'initial':
-      return '초기 페이지';
+      return language === 'ko' ? '초기 페이지' : 'Initial page';
     case 'spa':
-      return 'SPA 이동';
+      return language === 'ko' ? 'SPA 이동' : 'SPA navigation';
     case 'page-load':
-      return '페이지 이동';
+      return language === 'ko' ? '페이지 이동' : 'Page navigation';
     case 'hash':
-      return 'Hash 변경';
+      return language === 'ko' ? 'Hash 변경' : 'Hash change';
     case 'popstate':
-      return '히스토리 이동';
+      return language === 'ko' ? '히스토리 이동' : 'History navigation';
   }
 }
 
@@ -99,7 +99,10 @@ export function matchesRecorderFilter(
 
   switch (action.type) {
     case 'assertion':
-      haystack.push('검증', action.selector, action.condition === 'text' ? action.expectedText : '요소 표시');
+      haystack.push(
+        '검증', action.selector, action.condition,
+        action.condition === 'text' ? action.expectedText : '요소 표시',
+      );
       break;
     case 'click':
       haystack.push(

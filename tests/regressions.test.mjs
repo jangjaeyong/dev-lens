@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { build, createServer } from 'vite';
 
 let modules;
@@ -28,6 +30,140 @@ afterEach(() => {
   delete globalThis.document;
 });
 after(async () => { await modules?.close(); });
+
+test('the panel restores its origin-local language synchronously and tracks storage events from other windows', async () => {
+  const key = 'devlens.uiLanguage';
+  const values = new Map([[key, 'en']]);
+  let reads = 0;
+  const storage = {
+    getItem(name) { reads++; return values.get(name) ?? null; },
+    setItem(name, value) { values.set(name, value); },
+  };
+  const panelWindow = Object.assign(new EventTarget(), { localStorage: storage });
+  globalThis.window = panelWindow;
+  globalThis.chrome = { get storage() { throw new Error('Extension storage should not be needed'); } };
+  const panel = await modules.ssrLoadModule('/src/shared/uiLanguage.ts?panel=local-storage');
+  const initialized = panel.initializeUiLanguage();
+  assert.equal(panel.getUiLanguage(), 'en');
+  assert.equal(panel.initializeUiLanguage(), initialized);
+  await initialized;
+  assert.equal(reads, 1);
+  const dispatch = (name, storageArea = storage, newValue = null) => {
+    panelWindow.dispatchEvent(Object.assign(new Event('storage'), { key: name, storageArea, newValue }));
+  };
+
+  await panel.setUiLanguage('ko');
+  assert.equal(values.get(key), 'ko');
+  values.set(key, 'en');
+  dispatch('other-setting');
+  dispatch(key, {});
+  assert.equal(panel.getUiLanguage(), 'ko');
+  dispatch(key, storage, 'en');
+  assert.equal(panel.getUiLanguage(), 'en');
+  values.delete(key);
+  dispatch(key);
+  assert.equal(panel.getUiLanguage(), 'ko');
+  await panel.setUiLanguage('en');
+  values.clear();
+  dispatch(null);
+  assert.equal(panel.getUiLanguage(), 'ko');
+});
+
+test('UI language is restored, saved independently of AI settings and synchronized across panels', async () => {
+  const key = 'devlens.uiLanguage';
+  const aiKey = 'devlens:ai_settings_v1';
+  const saved = { [key]: 'en', [aiKey]: { language: 'ko' } };
+  const listeners = [];
+  const notify = (changes, area = 'local') => listeners.forEach(listener => listener(changes, area));
+  globalThis.chrome = { storage: {
+    onChanged: { addListener: listener => listeners.push(listener) },
+    local: {
+      get: async name => ({ [name]: saved[name] }),
+      set: async values => {
+        Object.assign(saved, values);
+        notify(Object.fromEntries(Object.entries(values).map(([name, newValue]) => [name, { newValue }])));
+      },
+    },
+  } };
+
+  // Independent module instances represent the docked panel and a detached window.
+  const openPanel = name => modules.ssrLoadModule(`/src/shared/uiLanguage.ts?panel=${name}`);
+  const main = await openPanel('main');
+  const detached = await openPanel('detached');
+  assert.equal(main.getUiLanguage(), 'ko');
+  await Promise.all([main.initializeUiLanguage(), detached.initializeUiLanguage()]);
+  assert.equal(main.getUiLanguage(), 'en');
+  assert.equal(detached.getUiLanguage(), 'en');
+  const updates = [];
+  const unsubscribe = detached.subscribeUiLanguage(() => updates.push(detached.getUiLanguage()));
+  notify({ [key]: { newValue: 'ko' } }, 'session');
+  notify({ [aiKey]: { newValue: { language: 'ko' } } });
+  assert.equal(detached.getUiLanguage(), 'en');
+
+  await main.setUiLanguage('ko');
+  assert.deepEqual(saved, { [key]: 'ko', [aiKey]: { language: 'ko' } });
+  assert.deepEqual(updates, ['ko']);
+  const reopened = await openPanel('reopened');
+  await reopened.initializeUiLanguage();
+  assert.equal(reopened.getUiLanguage(), 'ko');
+  await reopened.setUiLanguage('en');
+  assert.equal(main.getUiLanguage(), 'en');
+  assert.equal(saved[aiKey].language, 'ko');
+  assert.deepEqual(updates, ['ko', 'en']);
+  unsubscribe();
+  notify({ [key]: { oldValue: 'en' } });
+  assert.equal(detached.getUiLanguage(), 'ko');
+  assert.deepEqual(updates, ['ko', 'en']);
+});
+
+test('a late initial read cannot undo a UI language choice made locally or in another panel', async () => {
+  const key = 'devlens.uiLanguage';
+  for (const source of ['local', 'another-panel']) {
+    let resolveRead;
+    let onChanged;
+    globalThis.chrome = { storage: {
+      onChanged: { addListener: callback => { onChanged = callback; } },
+      local: {
+        get: () => new Promise(resolve => { resolveRead = resolve; }),
+        set: async () => {},
+      },
+    } };
+    const panel = await modules.ssrLoadModule(`/src/shared/uiLanguage.ts?race=${source}`);
+    const initialization = panel.initializeUiLanguage();
+    if (source === 'local') await panel.setUiLanguage('en');
+    else onChanged({ [key]: { newValue: 'en' } }, 'local');
+    resolveRead({ [key]: 'ko' });
+    await initialization;
+    assert.equal(panel.getUiLanguage(), 'en', source);
+  }
+});
+
+test('UI language changes labels while preserving captured JSON, AI output and the configured answer language', async t => {
+  const { setUiLanguage } = await modules.ssrLoadModule('/src/shared/uiLanguage.ts');
+  const { AiMarkdownView } = await modules.ssrLoadModule('/src/sidepanel/components/ai/AiMarkdownView.tsx');
+  const { JsonViewer } = await modules.ssrLoadModule('/src/sidepanel/components/network/JsonViewer.tsx');
+  const { buildNetworkDiagnosePrompt } = await modules.ssrLoadModule('/src/shared/utils/aiPrompts.ts');
+  t.after(() => setUiLanguage('ko'));
+
+  // The data deliberately contains an exact UI label to catch accidental translation.
+  const original = '코드 복사';
+  const body = { body: JSON.stringify({ message: original }), mimeType: 'application/json', base64Encoded: false };
+  const request = { url: origin, method: 'GET', state: 'completed', resourceType: 'XHR',
+    requestHeaders: [], responseHeaders: [], queryParams: [] };
+  const render = (type, props) => renderToStaticMarkup(createElement(type, props));
+  const prompt = answerLanguage => buildNetworkDiagnosePrompt(request, body, { language: answerLanguage, redactSensitiveData: false });
+  for (const language of ['ko', 'en']) {
+    await setUiLanguage(language);
+    const markdown = render(AiMarkdownView, { markdown: original + '\n\n```text\n' + original + '\n```' });
+    assert.match(markdown, /<p[^>]*>코드 복사<\/p>/);
+    assert.match(markdown, /<code>코드 복사<\/code>/);
+    assert.ok(markdown.includes(`>${language === 'en' ? 'Copy code' : '코드 복사'}</button>`));
+    assert.match(render(JsonViewer, { formattedJson: body.body }), /class="json-string">&quot;코드 복사&quot;/);
+    assert.match(prompt('ko').systemPrompt, /한국어로 답변/);
+    assert.match(prompt('en').systemPrompt, /in English/);
+    assert.ok(prompt('ko').userPrompt.includes(original));
+  }
+});
 
 test('AI diagnosis masks repeated and encoded form fields before building the prompt', async () => {
   const { buildNetworkDiagnosePrompt } = await modules.ssrLoadModule('/src/shared/utils/aiPrompts.ts');

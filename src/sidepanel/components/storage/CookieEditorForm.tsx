@@ -1,3 +1,4 @@
+import { t, uiMessage } from '../../../shared/uiLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type {
@@ -23,10 +24,10 @@ interface CookieEditorFormProps {
 }
 
 const EXPIRY_PRESETS = [
-  { label: '+1시간', seconds: 3600 },
-  { label: '+1일', seconds: 86400 },
-  { label: '+7일', seconds: 86400 * 7 },
-  { label: '+30일', seconds: 86400 * 30 },
+  { label: ['+1시간', '+1 hour'] as const, seconds: 3600 },
+  { label: ['+1일', '+1 day'] as const, seconds: 86400 },
+  { label: ['+7일', '+7 days'] as const, seconds: 86400 * 7 },
+  { label: ['+30일', '+30 days'] as const, seconds: 86400 * 30 },
 ];
 
 export function CookieEditorForm({
@@ -61,7 +62,7 @@ export function CookieEditorForm({
   const [sameSite, setSameSite] = useState<CookieSameSite>(
     initialCookie?.sameSite ?? 'lax',
   );
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | { ko: string; en: string } | null>(null);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const valueInputRef = useRef<HTMLTextAreaElement>(null);
@@ -109,7 +110,7 @@ export function CookieEditorForm({
   const submitForm = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setLocalError('쿠키 Name을 입력하세요.');
+      setLocalError({ ko: '쿠키 Name을 입력하세요.', en: 'Enter a cookie name.' });
       nameInputRef.current?.focus();
       return;
     }
@@ -118,13 +119,13 @@ export function CookieEditorForm({
     if (!session) {
       expirationDate = fromDatetimeLocalValue(expiresInput);
       if (expirationDate === undefined) {
-        setLocalError('올바른 만료 날짜/시간을 입력하거나 Session을 선택하세요.');
+        setLocalError({ ko: '올바른 만료 날짜/시간을 입력하거나 Session을 선택하세요.', en: 'Enter a valid expiration date and time or select Session.' });
         return;
       }
     }
 
     if (sameSite === 'no_restriction' && !secure) {
-      setLocalError('SameSite=None 쿠키는 Secure 체크가 필요합니다.');
+      setLocalError({ ko: 'SameSite=None 쿠키는 Secure 체크가 필요합니다.', en: 'Cookies with SameSite=None require Secure.' });
       return;
     }
 
@@ -174,9 +175,9 @@ export function CookieEditorForm({
     >
       <div className="stg-editor-head">
         <span className="stg-editor-title">
-          {mode === 'create' ? '새 쿠키 추가' : `쿠키 수정: ${initialCookie?.name}`}
+          {mode === 'create' ? t('새 쿠키 추가', 'Add a cookie') : t(`쿠키 수정: ${initialCookie?.name}`, `Edit cookie: ${initialCookie?.name}`)}
         </span>
-        <span className="stg-editor-shortcut">Ctrl+Enter 저장 · Esc 취소</span>
+        <span className="stg-editor-shortcut">{t('Ctrl+Enter 저장 · Esc 취소', 'Ctrl+Enter to save · Esc to cancel')}</span>
       </div>
 
       <div className="stg-form-grid">
@@ -188,7 +189,7 @@ export function CookieEditorForm({
             className="stg-input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="예: session_id"
+            placeholder={t('예: session_id', 'e.g. session_id')}
             spellCheck={false}
           />
         </label>
@@ -201,14 +202,14 @@ export function CookieEditorForm({
             rows={2}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="쿠키 값 입력"
+            placeholder={t('쿠키 값 입력', 'Enter a cookie value')}
             spellCheck={false}
           />
         </label>
 
         <label
           className="stg-field"
-          title="앞에 '.'을 붙이면 하위 도메인까지 적용되고, 생략하면 현재 호스트 전용(HostOnly)으로 저장됩니다."
+          title={t('앞에 \'.\'을 붙이면 하위 도메인까지 적용되고, 생략하면 현재 호스트 전용(HostOnly)으로 저장됩니다.', 'Prefix the domain with a dot to include subdomains. Omit the dot to create a host-only cookie.')}
         >
           <span className="stg-field-label">Domain</span>
           <input
@@ -236,14 +237,14 @@ export function CookieEditorForm({
 
         <div className="stg-field stg-field-full">
           <div className="stg-field-label-row">
-            <span className="stg-field-label">Expires (만료시간)</span>
+            <span className="stg-field-label">{t('Expires (만료시간)', 'Expires')}</span>
             <label className="stg-inline-check">
               <input
                 type="checkbox"
                 checked={session}
                 onChange={(e) => setSession(e.target.checked)}
               />
-              <span>Session 쿠키</span>
+              <span>{t('Session 쿠키', 'Session cookie')}</span>
             </label>
           </div>
           {!session && (
@@ -258,12 +259,12 @@ export function CookieEditorForm({
               <div className="stg-preset-row">
                 {EXPIRY_PRESETS.map((preset) => (
                   <button
-                    key={preset.label}
+                    key={preset.seconds}
                     type="button"
                     className="stg-preset-btn"
                     onClick={() => applyPreset(preset.seconds)}
                   >
-                    {preset.label}
+                    {t(preset.label[0], preset.label[1])}
                   </button>
                 ))}
               </div>
@@ -272,7 +273,7 @@ export function CookieEditorForm({
         </div>
 
         <div className="stg-field stg-field-full">
-          <span className="stg-field-label">보안 속성</span>
+          <span className="stg-field-label">{t('보안 속성', 'Security attributes')}</span>
           <div className="stg-cookie-flags-row">
             <label className="stg-inline-check">
               <input
@@ -311,7 +312,7 @@ export function CookieEditorForm({
 
       {localError && (
         <div className="stg-form-error" role="alert">
-          {localError}
+          {typeof localError === 'string' ? uiMessage(localError) : t(localError.ko, localError.en)}
         </div>
       )}
 
@@ -322,7 +323,7 @@ export function CookieEditorForm({
           onClick={onCancel}
           disabled={isMutating}
         >
-          취소
+          {t('취소', 'Cancel')}
         </button>
         <button
           type="submit"
@@ -330,10 +331,10 @@ export function CookieEditorForm({
           disabled={isMutating}
         >
           {isMutating
-            ? '반영 중...'
+            ? t('반영 중...', 'Saving...')
             : mode === 'create'
-              ? '쿠키 추가'
-              : '저장 및 반영'}
+              ? t('쿠키 추가', 'Add cookie')
+              : t('저장 및 반영', 'Save changes')}
         </button>
       </div>
     </form>

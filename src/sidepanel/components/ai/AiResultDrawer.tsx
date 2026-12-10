@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AI_PROVIDER_META } from '@shared/types/ai';
+import { t, uiMessage } from '../../../shared/uiLanguage';
 import type { AiDrawerSession } from '../../hooks/useAiAssistant';
 import { AiMarkdownView } from './AiMarkdownView';
 
@@ -43,6 +44,7 @@ export function AiResultDrawer({
   if (!open || !session) return null;
 
   const providerLabel = AI_PROVIDER_META[session.provider].shortLabel;
+  const title = uiMessage(session.title);
   const fullPromptText = `[System]\n${session.systemPrompt}\n\n[User]\n${session.userPrompt}`;
 
   const copyText = (key: 'result' | 'prompt', text: string) => {
@@ -58,7 +60,7 @@ export function AiResultDrawer({
     <section
       className="ai-drawer-backdrop"
       role="dialog"
-      aria-label={session.title}
+      aria-label={title}
     >
       <div className="ai-drawer-sheet">
         {/* Header */}
@@ -67,15 +69,15 @@ export function AiResultDrawer({
             <span className="ai-sparkle-icon" aria-hidden="true">
               ✦
             </span>
-            <span className="ai-drawer-title" title={session.title}>
-              {session.title}
+            <span className="ai-drawer-title" title={title}>
+              {title}
             </span>
           </div>
           <button
             type="button"
             className="stg-banner-close"
             onClick={onClose}
-            aria-label="Close AI result"
+            aria-label={t('AI 결과 닫기', 'Close AI result')}
           >
             ✕
           </button>
@@ -90,9 +92,9 @@ export function AiResultDrawer({
             {session.redactionCount > 0 && (
               <span
                 className="rec-security-pill is-safe"
-                title={`자동 마스킹된 항목: ${session.redactedFields.join(', ')}`}
+                title={`${t('자동 마스킹된 항목', 'Redacted fields')}: ${session.redactedFields.join(', ')}`}
               >
-                🔒 민감정보 {session.redactionCount}건 마스킹
+                🔒 {t(`민감정보 ${session.redactionCount}건 마스킹`, `Redactions: ${session.redactionCount}`)}
               </span>
             )}
             {session.durationMs !== undefined && session.status === 'done' && (
@@ -109,16 +111,16 @@ export function AiResultDrawer({
                 className="stg-btn stg-btn-danger stg-btn-xs"
                 onClick={onCancel}
               >
-                ■ 중지
+                ■ {t('중지', 'Stop')}
               </button>
             ) : (
               <button
                 type="button"
                 className="net-tool-btn"
                 onClick={onRetry}
-                title="현재 설정된 AI 모델로 다시 분석합니다"
+                title={t('현재 설정된 AI 모델로 다시 분석합니다', 'Run again with the selected AI model')}
               >
-                ↻ 다시 분석
+                ↻ {t('다시 분석', 'Run again')}
               </button>
             )}
 
@@ -126,9 +128,9 @@ export function AiResultDrawer({
               type="button"
               className={`net-tool-btn ${showPrompt ? 'ai-btn-active' : ''}`}
               onClick={() => setShowPrompt((v) => !v)}
-              title="AI에 전달되는 마스킹된 프롬프트 원문 확인"
+              title={t('AI에 전달되는 프롬프트 원문 확인', 'View the prompt sent to the AI provider')}
             >
-              {showPrompt ? '답변 보기' : '프롬프트'}
+              {showPrompt ? t('답변 보기', 'Show response') : t('프롬프트', 'Prompt')}
             </button>
 
             {session.content && !showPrompt && (
@@ -137,7 +139,7 @@ export function AiResultDrawer({
                 className={`net-tool-btn ${copiedKey === 'result' ? 'rec-btn-copied' : ''}`}
                 onClick={() => copyText('result', session.content)}
               >
-                {copiedKey === 'result' ? '✓ 복사됨' : '복사'}
+                {copiedKey === 'result' ? t('✓ 복사됨', '✓ Copied') : t('복사', 'Copy')}
               </button>
             )}
 
@@ -145,7 +147,7 @@ export function AiResultDrawer({
               type="button"
               className="net-tool-btn"
               onClick={onOpenSettings}
-              title="AI 제공자 및 API 키 설정"
+              title={t('AI 제공자 및 API 키 설정', 'Configure the AI provider and API key')}
             >
               ⚙
             </button>
@@ -157,13 +159,13 @@ export function AiResultDrawer({
           {showPrompt ? (
             <div className="ai-prompt-preview">
               <div className="ai-prompt-preview-head">
-                <span>전송 프롬프트 미리보기 (민감 정보 마스킹 적용됨)</span>
+                <span>{t('전송 프롬프트 미리보기', 'Prompt preview')}</span>
                 <button
                   type="button"
                   className={`net-tool-btn ${copiedKey === 'prompt' ? 'rec-btn-copied' : ''}`}
                   onClick={() => copyText('prompt', fullPromptText)}
                 >
-                  {copiedKey === 'prompt' ? '✓ 복사됨' : '📋 프롬프트 복사'}
+                  {copiedKey === 'prompt' ? t('✓ 복사됨', '✓ Copied') : t('📋 프롬프트 복사', '📋 Copy prompt')}
                 </button>
               </div>
               <pre className="ai-prompt-pre">{fullPromptText}</pre>
@@ -174,15 +176,18 @@ export function AiResultDrawer({
                 ✦
               </div>
               <div className="net-empty-title">
-                {providerLabel} API 키가 설정되지 않았습니다
+                {t(`${providerLabel} API 키가 설정되지 않았습니다`, `No API key configured for ${providerLabel}`)}
               </div>
               <p className="net-empty-desc">
-                <strong>Gemini · OpenAI · Claude</strong> API 키를 설정하면
-                DevLens 안에서 즉시 실시간 분석 결과를 받을 수 있습니다.
+                {t(
+                  'Gemini, OpenAI 또는 Claude API 키를 설정하면 DevLens 안에서 분석 결과를 실시간으로 받을 수 있습니다.',
+                  'Add a Gemini, OpenAI, or Claude API key to stream the analysis in DevLens.',
+                )}
                 <br />
-                API 키가 없다면 아래 버튼으로{' '}
-                <strong>마스킹된 디버깅 프롬프트</strong>만 복사해 ChatGPT ·
-                Claude · Gemini 웹에 바로 붙여넣을 수도 있습니다.
+                {t(
+                  'API 키가 없다면 디버깅 프롬프트를 복사해 ChatGPT, Claude 또는 Gemini에 붙여넣을 수 있습니다.',
+                  'You can also copy the debugging prompt and paste it into ChatGPT, Claude, or Gemini.',
+                )}
               </p>
               <div className="ai-setup-cta-row">
                 <button
@@ -190,7 +195,7 @@ export function AiResultDrawer({
                   className="cap-primary-btn"
                   onClick={onOpenSettings}
                 >
-                  ⚙ AI 키 설정하기
+                  ⚙ {t('AI 키 설정하기', 'Set up API key')}
                 </button>
                 <button
                   type="button"
@@ -198,8 +203,8 @@ export function AiResultDrawer({
                   onClick={() => copyText('prompt', fullPromptText)}
                 >
                   {copiedKey === 'prompt'
-                    ? '✓ 프롬프트 복사됨'
-                    : '📋 프롬프트만 복사'}
+                    ? t('✓ 프롬프트 복사됨', '✓ Prompt copied')
+                    : t('📋 프롬프트만 복사', '📋 Copy prompt')}
                 </button>
               </div>
             </div>
@@ -209,7 +214,10 @@ export function AiResultDrawer({
                 <div className="ai-streaming-placeholder">
                   <span className="perf-spinner" aria-hidden="true" />
                   <span>
-                    {providerLabel} ({session.model})가 분석 중입니다...
+                    {t(
+                      `${providerLabel} (${session.model})가 분석 중입니다...`,
+                      `${providerLabel} (${session.model}) is analyzing…`,
+                    )}
                   </span>
                 </div>
               )}
@@ -223,13 +231,13 @@ export function AiResultDrawer({
 
               {session.status === 'error' && session.error && (
                 <div className="net-banner banner-error ai-drawer-error" role="alert">
-                  <span className="net-banner-text">{session.error}</span>
+                  <span className="net-banner-text">{uiMessage(session.error)}</span>
                   <button
                     type="button"
                     className="net-banner-retry"
                     onClick={onOpenSettings}
                   >
-                    설정 확인
+                    {t('설정 확인', 'Check settings')}
                   </button>
                 </div>
               )}
@@ -237,7 +245,7 @@ export function AiResultDrawer({
               {session.status === 'cancelled' && (
                 <div className="net-banner banner-warn ai-drawer-error" role="status">
                   <span className="net-banner-text">
-                    AI 분석이 중지되었습니다.
+                    {t('AI 분석이 중지되었습니다.', 'AI analysis stopped.')}
                   </span>
                 </div>
               )}

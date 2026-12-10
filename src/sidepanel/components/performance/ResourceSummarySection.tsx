@@ -1,3 +1,4 @@
+import { getUiLanguage, t } from '@shared/uiLanguage';
 import { useState } from 'react';
 import type {
   ResourceCategory,
@@ -40,20 +41,20 @@ function formatResourceSizeLabel(item: ResourceTimingEntry): {
     return {
       text: formatTransferBytes(item.transferSize),
       muted: false,
-      title: `전송 크기 ${formatTransferBytes(item.transferSize)} (디코딩 ${formatTransferBytes(item.decodedBodySize)})`,
+      title: `${t('전송 크기', 'Transferred')} ${formatTransferBytes(item.transferSize)} (${t('디코딩', 'decoded')} ${formatTransferBytes(item.decodedBodySize)})`,
     };
   }
   if (item.cacheStatus === 'cached') {
     return {
       text: 'Cache',
       muted: true,
-      title: `브라우저 캐시 사용 (디코딩 크기 ${formatTransferBytes(item.decodedBodySize)})`,
+      title: `${t('브라우저 캐시 사용', 'From browser cache')} (${t('디코딩 크기', 'decoded size')} ${formatTransferBytes(item.decodedBodySize)})`,
     };
   }
   return {
-    text: 'TAO 제한',
+    text: t('TAO 제한', 'TAO restricted'),
     muted: true,
-    title: 'Cross-Origin 리소스 (Timing-Allow-Origin 헤더 미제공으로 전송 크기 비공개)',
+    title: t('Cross-Origin 리소스 (Timing-Allow-Origin 헤더 미제공으로 전송 크기 비공개)', 'This cross-origin resource does not expose its transfer size via Timing-Allow-Origin'),
   };
 }
 
@@ -93,35 +94,35 @@ export function ResourceSummarySection({
   return (
     <>
       {/* Resource Overview Summary */}
-      <section className="perf-section" aria-label="Page Resource Summary">
+      <section className="perf-section" aria-label={t('페이지 리소스 요약', 'Page Resource Summary')}>
         <div className="perf-section-head">
-          <h3>페이지 리소스 요약</h3>
+          <h3>{t('페이지 리소스 요약', 'Page resource summary')}</h3>
           <span className="perf-section-sub">Resource Timing API</span>
         </div>
 
         <div className="perf-summary-grid">
           <div className="perf-stat-card">
-            <span className="perf-stat-label">총 요청 수</span>
+            <span className="perf-stat-label">{t('총 요청 수', 'Total requests')}</span>
             <span className="perf-stat-value">
-              {resources.totalRequests.toLocaleString()}
-              <span className="perf-stat-unit">건</span>
+              {resources.totalRequests.toLocaleString(getUiLanguage())}
+              <span className="perf-stat-unit">{t('건', '')}</span>
             </span>
             <span className="perf-stat-sub">
-              문서 {resources.totalRequests - resources.resourceCount} + 리소스{' '}
+              {t('문서', 'Documents')} {resources.totalRequests - resources.resourceCount} + {t('리소스', 'resources')}{' '}
               {resources.resourceCount}
-              {resources.cachedCount > 0 ? ` · 캐시 ${resources.cachedCount}` : ''}
+              {resources.cachedCount > 0 ? ` · ${t('캐시', 'cached')} ${resources.cachedCount}` : ''}
             </span>
           </div>
 
           <div className="perf-stat-card">
-            <span className="perf-stat-label">총 전송 크기</span>
+            <span className="perf-stat-label">{t('총 전송 크기', 'Total transfer size')}</span>
             <span className="perf-stat-value">
               {formatTransferBytes(resources.totalTransferSize)}
             </span>
             <span className="perf-stat-sub">
-              디코딩 {formatTransferBytes(resources.totalDecodedSize)}
+              {t('디코딩', 'Decoded')} {formatTransferBytes(resources.totalDecodedSize)}
               {resources.crossOriginRestrictedCount > 0
-                ? ` · TAO 비공개 ${resources.crossOriginRestrictedCount}건`
+                ? ` · ${t('TAO 비공개', 'TAO restricted')} ${resources.crossOriginRestrictedCount}${t('건', '')}`
                 : ''}
             </span>
           </div>
@@ -129,7 +130,7 @@ export function ResourceSummarySection({
 
         {resources.byCategory.length > 0 && (
           <div className="perf-cat-card">
-            <div className="perf-cat-bar" aria-label="Resource distribution by type">
+            <div className="perf-cat-bar" aria-label={t('유형별 리소스 분포', 'Resource distribution by type')}>
               {resources.byCategory.map((cat) => {
                 const basis = useCountBasis ? cat.count : cat.transferSize;
                 if (basis <= 0) return null;
@@ -142,7 +143,7 @@ export function ResourceSummarySection({
                       width: `${pct}%`,
                       backgroundColor: CATEGORY_COLORS[cat.category],
                     }}
-                    title={`${cat.label}: ${cat.count}건 · ${formatTransferBytes(cat.transferSize)}`}
+                    title={`${cat.label}: ${cat.count}${t('건', '')} · ${formatTransferBytes(cat.transferSize)}`}
                   />
                 );
               })}
@@ -157,7 +158,7 @@ export function ResourceSummarySection({
                   />
                   <span className="perf-cat-name">{cat.label}</span>
                   <span className="perf-cat-meta">
-                    {cat.count}건
+                    {cat.count}{t('건', '')}
                     {cat.transferSize > 0
                       ? ` · ${formatTransferBytes(cat.transferSize)}`
                       : ''}
@@ -170,15 +171,15 @@ export function ResourceSummarySection({
       </section>
 
       {/* Top 10 Slowest Resources */}
-      <section className="perf-section" aria-label="Top 10 Slowest Resources">
+      <section className="perf-section" aria-label={t('느린 리소스 TOP 10', 'Top 10 Slowest Resources')}>
         <div className="perf-section-head">
-          <h3>느린 리소스 TOP 10</h3>
-          <span className="perf-section-sub">로딩 시간(Duration) 기준 상위</span>
+          <h3>{t('느린 리소스 TOP 10', '10 slowest resources')}</h3>
+          <span className="perf-section-sub">{t('로딩 시간(Duration) 기준 상위', 'Ranked by load duration')}</span>
         </div>
 
         {resources.slowestResources.length === 0 ? (
           <div className="perf-empty-box">
-            수집된 하위 리소스 타이밍 항목이 없습니다.
+            {t('수집된 하위 리소스 타이밍 항목이 없습니다.', 'No resource timing entries were collected.')}
           </div>
         ) : (
           <div className="perf-slow-list">
@@ -253,16 +254,16 @@ export function ResourceSummarySection({
                           className="stg-btn stg-btn-secondary stg-btn-xs"
                           onClick={() => void handleCopyUrl(item)}
                         >
-                          {copiedId === item.id ? '복사됨 ✓' : 'URL 복사'}
+                          {copiedId === item.id ? t('복사됨 ✓', 'Copied ✓') : t('URL 복사', 'Copy URL')}
                         </button>
                       </div>
                       <div className="perf-detail-meta">
-                        <span>시작: {formatDurationMs(item.startTime)}</span>
+                        <span>{t('시작', 'Start')}: {formatDurationMs(item.startTime)}</span>
                         <span>Initiator: {item.initiatorType}</span>
-                        {item.protocol && <span>프로토콜: {item.protocol}</span>}
+                        {item.protocol && <span>{t('프로토콜', 'Protocol')}: {item.protocol}</span>}
                         {item.decodedBodySize > 0 && (
                           <span>
-                            디코딩: {formatTransferBytes(item.decodedBodySize)}
+                            {t('디코딩', 'Decoded')}: {formatTransferBytes(item.decodedBodySize)}
                           </span>
                         )}
                       </div>

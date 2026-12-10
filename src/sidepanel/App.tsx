@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { getUiLanguage, setUiLanguage, subscribeUiLanguage, t, uiMessage } from '@shared/uiLanguage';
 import { sendToBackground } from '@shared/messaging';
 import type { FeatureTab } from '@shared/types/tab';
 import { AiResultDrawer } from './components/ai/AiResultDrawer';
@@ -22,40 +23,52 @@ import { useStorageInspector } from './hooks/useStorageInspector';
 interface TabMeta {
   id: FeatureTab;
   label: string;
-  title: string;
+  title: [string, string];
 }
 
 const FEATURE_TABS: TabMeta[] = [
   {
     id: 'network',
     label: 'Network',
-    title: 'HTTP 요청/응답 실시간 캡처 및 필터 검사',
+    title: ['HTTP 요청/응답 실시간 캡처 및 필터 검사', 'Capture, filter, and inspect HTTP requests and responses'],
   },
   {
     id: 'storage',
     label: 'Storage',
-    title: 'Cookies, LocalStorage, SessionStorage 조회 및 편집',
+    title: ['Cookies, LocalStorage, SessionStorage 조회 및 편집', 'Inspect and edit cookies, localStorage, and sessionStorage'],
   },
   {
     id: 'performance',
     label: 'Performance',
-    title: 'Navigation Timing, Core Web Vitals, 리소스 성능 분석',
+    title: ['Navigation Timing, Core Web Vitals, 리소스 성능 분석', 'Analyze Navigation Timing, Core Web Vitals, and resource performance'],
   },
   {
     id: 'screenshot',
     label: 'Capture',
-    title: '전체 페이지(Full-page) 스크롤 캡처 및 고해상도 PNG 병합',
+    title: ['전체 페이지(Full-page) 스크롤 캡처 및 고해상도 PNG 병합', 'Capture the full page as a high-resolution PNG'],
   },
   {
     id: 'recorder',
     label: 'Recorder',
-    title: '브라우저 액션 녹화 및 JSON / Playwright / Puppeteer / WebM 내보내기',
+    title: ['브라우저 액션 녹화 및 JSON / Playwright / Puppeteer / 동영상 내보내기', 'Record actions and export JSON, Playwright, Puppeteer, or video'],
   },
 ];
 
 const VALID_TAB_IDS = new Set<FeatureTab>(FEATURE_TABS.map((t) => t.id));
 
 export function App() {
+  const language = useSyncExternalStore(subscribeUiLanguage, getUiLanguage);
+  const [languageSaveError, setLanguageSaveError] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  function toggleLanguage() {
+    setLanguageSaveError(false);
+    void setUiLanguage(language === 'ko' ? 'en' : 'ko').catch(() => setLanguageSaveError(true));
+  }
+
   const {
     connected,
     activeTab,
@@ -232,10 +245,10 @@ export function App() {
               type="button"
               className="ai-header-btn ai-header-result-btn"
               onClick={aiAssistant.openDrawer}
-              title="최근 AI 분석 결과 다시 열기"
+              title={t('최근 AI 분석 결과 다시 열기', 'Reopen the latest AI analysis')}
             >
               <span aria-hidden="true">✦</span>
-              <span>{aiAssistant.isStreaming ? '분석 중...' : '결과'}</span>
+              <span>{aiAssistant.isStreaming ? t('분석 중...', 'Analyzing…') : t('결과', 'Results')}</span>
             </button>
           )}
           <button
@@ -244,8 +257,8 @@ export function App() {
             onClick={aiAssistant.openSettings}
             title={
               aiAssistant.isConfigured
-                ? `AI 설정 (${aiAssistant.activeProviderLabel} 연결됨)`
-                : 'AI 어시스턴트 설정 (Gemini / OpenAI / Claude BYOK)'
+                ? t(`AI 설정 (${aiAssistant.activeProviderLabel} 연결됨)`, `AI settings (${aiAssistant.activeProviderLabel} connected)`)
+                : t('AI 어시스턴트 설정 (Gemini / OpenAI / Claude BYOK)', 'AI assistant settings (Gemini / OpenAI / Claude BYOK)')
             }
           >
             <span aria-hidden="true">✦</span>
@@ -255,16 +268,29 @@ export function App() {
             )}
           </button>
 
+          <button
+            type="button"
+            className="dock-toggle-btn language-toggle"
+            onClick={toggleLanguage}
+            lang={language === 'ko' ? 'en' : 'ko'}
+            aria-label={t('Switch to English', '한국어로 전환')}
+            title={t('Switch to English', '한국어로 전환')}
+          >
+            <span lang="ko" className={language === 'ko' ? 'current-language' : ''}>한</span>
+            <span aria-hidden="true">/</span>
+            <span lang="en" className={language === 'en' ? 'current-language' : ''}>EN</span>
+          </button>
+
           {isDetached ? (
             <button
               type="button"
               className="dock-toggle-btn dock-btn-redock"
               onClick={handleRedockToSidePanel}
               disabled={isDockTransitioning}
-              title="이 창을 닫고 원래 브라우저 창의 오른쪽 사이드 패널로 다시 붙입니다"
+              title={t('이 창을 닫고 원래 브라우저 창의 오른쪽 사이드 패널로 다시 붙입니다', 'Dock DevLens in the original browser window')}
             >
               <span aria-hidden="true">⇥</span>
-              <span>오른쪽 붙이기</span>
+              <span>{t('오른쪽 붙이기', 'Dock')}</span>
             </button>
           ) : (
             <button
@@ -272,10 +298,10 @@ export function App() {
               className="dock-toggle-btn"
               onClick={() => void handleUndockToNewWindow()}
               disabled={!connected || !activeTab || isDockTransitioning}
-              title="현재 탭 전용 DevLens를 독립된 새 창으로 띄웁니다 (탭마다 여러 창 가능)"
+              title={t('현재 탭 전용 DevLens를 독립된 새 창으로 띄웁니다 (탭마다 여러 창 가능)', 'Open a separate DevLens window pinned to this tab')}
             >
               <span aria-hidden="true">↗</span>
-              <span>새 창</span>
+              <span>{t('새 창', 'New window')}</span>
             </button>
           )}
 
@@ -283,8 +309,8 @@ export function App() {
             className={`status-badge ${connected ? 'status-online' : 'status-offline'}`}
             title={
               connected
-                ? 'Background Service Worker 연결됨'
-                : 'Background Service Worker 연결 끊김'
+                ? t('Background Service Worker 연결됨', 'Connected to the background service worker')
+                : t('Background Service Worker 연결 끊김', 'Disconnected from the background service worker')
             }
           >
             {connected ? 'Connected' : 'Offline'}
@@ -292,14 +318,20 @@ export function App() {
         </div>
       </header>
 
+      {languageSaveError && (
+        <div className="net-banner banner-warn" role="status">
+          {t('언어를 전환했지만 설정을 저장하지 못했습니다.', 'The language switched, but the preference could not be saved.')}
+        </div>
+      )}
+
       {dockError && (
         <div className="net-banner banner-error" role="alert">
-          <span className="net-banner-text">{dockError}</span>
+          <span className="net-banner-text">{uiMessage(dockError)}</span>
           <button
             type="button"
             className="stg-banner-close"
             onClick={() => setDockError(null)}
-            aria-label="Dismiss dock error"
+            aria-label={t('도킹 오류 닫기', 'Dismiss dock error')}
           >
             ✕
           </button>
@@ -309,42 +341,44 @@ export function App() {
       {isDetached && pinnedTabClosed && (
         <div className="net-banner banner-warn" role="status">
           <span className="net-banner-text">
-            연결되어 있던 탭(Tab #{pinnedTabId})이 닫혔습니다. 이미 수집한 데이터는
-            계속 확인/내보내기할 수 있습니다.
+            {t(
+              `연결되어 있던 탭(Tab #${pinnedTabId})이 닫혔습니다. 이미 수집한 데이터는 계속 확인하거나 내보낼 수 있습니다.`,
+              `Tab #${pinnedTabId} closed. You can still inspect and export the data you collected.`,
+            )}
           </span>
           <button
             type="button"
             className="net-banner-retry"
             onClick={() => window.close()}
           >
-            창 닫기
+            {t('창 닫기', 'Close window')}
           </button>
         </div>
       )}
 
-      <section className="tab-bar-info" aria-label="Active Tab Context">
+      <section className="tab-bar-info" aria-label={t('활성 탭 정보', 'Active Tab Context')}>
         <div className="tab-meta">
           <div className="tab-title" title={activeTab?.title ?? ''}>
             {activeTab
               ? activeTab.title
               : isDetached && pinnedTabClosed
-                ? `Tab #${pinnedTabId} (닫힘)`
-                : 'No active tab detected'}
+                ? t(`Tab #${pinnedTabId} (닫힘)`, `Tab #${pinnedTabId} (closed)`)
+                : t('활성 탭을 찾을 수 없습니다', 'No active tab detected')}
           </div>
           <div className="tab-url" title={activeTab?.url ?? ''}>
             {activeTab?.url ||
               (isDetached && pinnedTabClosed
-                ? '원본 브라우저 탭이 종료되었습니다'
-                : 'Open an http/https tab to inspect')}
+                ? t('원본 브라우저 탭이 종료되었습니다', 'The original browser tab has closed')
+                : t('검사할 HTTP 또는 HTTPS 탭을 여세요', 'Open an HTTP or HTTPS tab to inspect'))}
           </div>
         </div>
         <div className="tab-bar-right">
           {isDetached && pinnedTabId !== undefined && (
             <span
               className="pin-tab-pill"
-              title={`이 독립 창은 Tab #${pinnedTabId}에 고정되어 다른 탭으로 전환해도 유지됩니다`}
+              title={t(`이 창은 다른 탭으로 전환해도 Tab #${pinnedTabId}에 고정됩니다`, `This window stays pinned to Tab #${pinnedTabId} when you switch tabs`)}
             >
-              Tab #{pinnedTabId} 고정
+              {t(`Tab #${pinnedTabId} 고정`, `Pinned to Tab #${pinnedTabId}`)}
             </span>
           )}
           <button
@@ -352,8 +386,8 @@ export function App() {
             className="tab-refresh-btn"
             onClick={() => void refreshActiveTab()}
             disabled={!connected}
-            title="대상 탭 정보 새로고침"
-            aria-label="Refresh target tab context"
+            title={t('대상 탭 정보 새로고침', 'Refresh target tab details')}
+            aria-label={t('대상 탭 정보 새로고침', 'Refresh target tab context')}
           >
             ↻
           </button>
@@ -370,7 +404,7 @@ export function App() {
       <nav
         className="feature-nav"
         role="tablist"
-        aria-label="DevLens Inspector Modules"
+        aria-label={t('DevLens 검사 도구', 'DevLens Inspector Modules')}
       >
         {FEATURE_TABS.map((tab) => {
           const isSelected = selectedTab === tab.id;
@@ -384,44 +418,44 @@ export function App() {
               aria-controls={`devlens-panel-${tab.id}`}
               className={`nav-btn ${isSelected ? 'active' : ''}`}
               onClick={() => setSelectedTab(tab.id)}
-              title={tab.title}
+              title={t(...tab.title)}
             >
               <span className="nav-btn-label">{tab.label}</span>
               {tab.id === 'network' && networkInspector.capturing && (
                 <span
                   className="nav-live-dot"
-                  aria-label="Network capturing active"
+                  aria-label={t('Network 캡처 중', 'Network capturing active')}
                 />
               )}
               {tab.id === 'performance' && performanceInspector.isRemeasuring && (
                 <span
                   className="nav-live-dot nav-live-dot-accent"
-                  aria-label="Performance re-measuring"
+                  aria-label={t('Performance 다시 측정 중', 'Performance re-measuring')}
                 />
               )}
               {tab.id === 'screenshot' && screenshotCapture.isCapturing && (
                 <span
                   className="nav-live-dot nav-live-dot-accent"
-                  aria-label="Full-page screenshot capturing"
+                  aria-label={t('전체 페이지 캡처 중', 'Full-page screenshot capturing')}
                 />
               )}
               {tab.id === 'recorder' &&
                 actionRecorder.status === 'recording' && (
                   <span
                     className="nav-live-dot nav-live-dot-pulse"
-                    aria-label="Action recording active"
+                    aria-label={t('액션 녹화 중', 'Action recording active')}
                   />
                 )}
               {tab.id === 'recorder' && actionRecorder.status === 'paused' && (
                 <span
                   className="nav-live-dot nav-live-dot-warn"
-                  aria-label="Action recording paused"
+                  aria-label={t('액션 녹화 일시정지', 'Action recording paused')}
                 />
               )}
               {tab.id === 'recorder' && actionRecorder.isReplaying && (
                 <span
                   className="nav-live-dot nav-live-dot-accent"
-                  aria-label="Action replay running"
+                  aria-label={t('액션 재생 중', 'Action replay running')}
                 />
               )}
             </button>

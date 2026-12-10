@@ -1,4 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react';
+import { t } from '../../../shared/uiLanguage';
 
 interface AiMarkdownViewProps {
   markdown: string;
@@ -174,7 +175,7 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
           className={`ai-code-copy-btn ${copied ? 'is-copied' : ''}`}
           onClick={handleCopy}
         >
-          {copied ? '✓ 복사됨' : '코드 복사'}
+          {copied ? t('✓ 복사됨', '✓ Copied') : t('코드 복사', 'Copy code')}
         </button>
       </div>
       <pre className="ai-code-pre">

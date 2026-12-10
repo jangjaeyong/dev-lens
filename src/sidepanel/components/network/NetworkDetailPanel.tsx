@@ -1,3 +1,4 @@
+import { t, uiMessage } from '../../../shared/uiLanguage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   NetworkHeader,
@@ -184,9 +185,9 @@ export function NetworkDetailPanel({
               type="button"
               className="mini-action-btn mini-action-accent"
               onClick={() => setActiveTab('preview')}
-              title="정적 리소스(이미지/JS/CSS 등) 미리보기 열기"
+              title={t('정적 리소스(이미지/JS/CSS 등) 미리보기 열기', 'Preview this static resource (image, JS, CSS, etc.)')}
             >
-              미리보기
+              {t('미리보기', 'Preview')}
             </button>
           )}
           <button
@@ -194,7 +195,7 @@ export function NetworkDetailPanel({
             className="mini-action-btn"
             onClick={() => triggerCopy('url', request.url)}
           >
-            {copiedKey === 'url' ? '복사됨' : 'URL 복사'}
+            {copiedKey === 'url' ? t('복사됨', 'Copied') : t('URL 복사', 'Copy URL')}
           </button>
         </div>
       </div>
@@ -255,7 +256,7 @@ export function NetworkDetailPanel({
 
         <dt>Timestamp</dt>
         <dd className="kv-mono">
-          {new Date(request.wallTime).toLocaleTimeString(undefined, {
+          {new Date(request.wallTime).toLocaleTimeString(t('ko-KR', 'en-US'), {
             hour12: false,
             hour: '2-digit',
             minute: '2-digit',
@@ -291,7 +292,7 @@ export function NetworkDetailPanel({
                 )
               }
             >
-              {copiedKey === 'res-headers' ? '복사됨' : '복사'}
+              {copiedKey === 'res-headers' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
             </button>
           )}
         </div>
@@ -299,8 +300,8 @@ export function NetworkDetailPanel({
           (request.responseHeaders.length === 0 ? (
             <div className="detail-muted">
               {request.state === 'pending'
-                ? '응답 헤더 수신 대기 중...'
-                : '수신된 Response Headers가 없습니다.'}
+                ? t('응답 헤더 수신 대기 중...', 'Waiting for response headers...')
+                : t('수신된 Response Headers가 없습니다.', 'No response headers received.')}
             </div>
           ) : (
             <dl className="kv-grid">
@@ -336,13 +337,13 @@ export function NetworkDetailPanel({
                 )
               }
             >
-              {copiedKey === 'req-headers' ? '복사됨' : '복사'}
+              {copiedKey === 'req-headers' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
             </button>
           )}
         </div>
         {reqHeadersOpen &&
           (request.requestHeaders.length === 0 ? (
-            <div className="detail-muted">Request Headers가 없습니다.</div>
+            <div className="detail-muted">{t('Request Headers가 없습니다.', 'No request headers.')}</div>
           ) : (
             <dl className="kv-grid">
               {request.requestHeaders.map((h, idx) => (
@@ -380,13 +381,13 @@ export function NetworkDetailPanel({
                 className="mini-action-btn"
                 onClick={() => triggerCopy('query', request.queryString)}
               >
-                {copiedKey === 'query' ? '복사됨' : '복사'}
+                {copiedKey === 'query' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
               </button>
             </div>
           )}
         </div>
         {request.queryParams.length === 0 ? (
-          <div className="detail-muted">Query String 파라미터가 없습니다.</div>
+          <div className="detail-muted">{t('Query String 파라미터가 없습니다.', 'No query string parameters.')}</div>
         ) : showRawQuery ? (
           <pre className="net-code-block">{request.queryString}</pre>
         ) : (
@@ -438,14 +439,14 @@ export function NetworkDetailPanel({
                   )
                 }
               >
-                {copiedKey === 'req-body' ? '복사됨' : '복사'}
+                {copiedKey === 'req-body' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
               </button>
             </div>
           )}
         </div>
 
         {parsedRequestBody.kind === 'empty' ? (
-          <div className="detail-muted">전송된 Request Body가 없습니다.</div>
+          <div className="detail-muted">{t('전송된 Request Body가 없습니다.', 'No request body was sent.')}</div>
         ) : showRawRequestBody || parsedRequestBody.kind === 'text' ? (
           <pre className="net-code-block">{parsedRequestBody.raw}</pre>
         ) : parsedRequestBody.kind === 'json' ? (
@@ -499,13 +500,13 @@ export function NetworkDetailPanel({
                 )
               }
             >
-              {copiedKey === 'cookies' ? '복사됨' : '복사'}
+              {copiedKey === 'cookies' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
             </button>
           )}
         </div>
 
         {request.requestCookies.length === 0 ? (
-          <div className="detail-muted">이 요청에 포함된 Cookie가 없습니다.</div>
+          <div className="detail-muted">{t('이 요청에 포함된 Cookie가 없습니다.', 'This request contains no cookies.')}</div>
         ) : (
           <div className="cookie-list">
             {request.requestCookies.map((cookie, idx) => (
@@ -592,7 +593,7 @@ export function NetworkDetailPanel({
                   )
                 }
               >
-                {copiedKey === 'res-body' ? '복사됨' : '복사'}
+                {copiedKey === 'res-body' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
               </button>
             )}
             <button
@@ -601,19 +602,19 @@ export function NetworkDetailPanel({
               onClick={onReloadBody}
               disabled={isLoadingBody || request.state === 'pending'}
             >
-              새로고침
+              {t('새로고침', 'Refresh')}
             </button>
           </div>
         </div>
 
         {request.state === 'pending' ? (
-          <div className="detail-muted">요청 완료를 기다리는 중...</div>
+          <div className="detail-muted">{t('요청 완료를 기다리는 중...', 'Waiting for the request to complete...')}</div>
         ) : isLoadingBody ? (
-          <div className="detail-muted">응답 본문을 불러오는 중...</div>
+          <div className="detail-muted">{t('응답 본문을 불러오는 중...', 'Loading response body...')}</div>
         ) : responseBody?.unavailableReason ? (
-          <div className="detail-muted">{responseBody.unavailableReason}</div>
+          <div className="detail-muted">{uiMessage(responseBody.unavailableReason)}</div>
         ) : !responseBody || !responseBody.body ? (
-          <div className="detail-muted">응답 본문이 비어 있습니다.</div>
+          <div className="detail-muted">{t('응답 본문이 비어 있습니다.', 'The response body is empty.')}</div>
         ) : imageDataSrc ? (
           <div className="net-image-preview-wrap">
             <img
@@ -624,9 +625,8 @@ export function NetworkDetailPanel({
           </div>
         ) : responseBody.base64Encoded ? (
           <div className="detail-muted">
-            바이너리 응답 데이터 ({mimeType || 'application/octet-stream'},{' '}
-            {formatBytes(responseBody.size)}) — 텍스트 미리보기를 지원하지 않는
-            형식입니다.
+            {t('바이너리 응답 데이터 (', 'Binary response (')}{mimeType || 'application/octet-stream'},{' '}
+            {formatBytes(responseBody.size)}{t(') — 텍스트 미리보기를 지원하지 않는 형식입니다.', '). This format has no text preview.')}
           </div>
         ) : responseJson && !showRawResponse ? (
           <JsonViewer formattedJson={responseJson} />
@@ -640,7 +640,7 @@ export function NetworkDetailPanel({
   return (
     <section
       className={`net-detail-panel ${expanded ? 'expanded' : ''}`}
-      aria-label="Network Request Detail"
+      aria-label={t('네트워크 요청 상세', 'Network Request Detail')}
     >
       <div className="net-detail-header">
         <div className="net-detail-title-wrap" title={request.url}>
@@ -668,16 +668,16 @@ export function NetworkDetailPanel({
               title={
                 request.state === 'failed' ||
                 (request.status !== undefined && request.status >= 400)
-                  ? 'AI로 이 실패/오류 요청의 원인과 해결 방법을 진단합니다'
-                  : 'AI로 이 HTTP 요청·응답의 구조, 캐싱 및 개선점을 분석합니다'
+                  ? t('AI로 이 실패/오류 요청의 원인과 해결 방법을 진단합니다', 'Diagnose this failed request and suggest fixes with AI')
+                  : t('AI로 이 HTTP 요청·응답의 구조, 캐싱 및 개선점을 분석합니다', 'Analyze the HTTP exchange, caching, and possible improvements with AI')
               }
             >
               <span aria-hidden="true">✦</span>
               <span>
                 {request.state === 'failed' ||
                 (request.status !== undefined && request.status >= 400)
-                  ? '에러 진단'
-                  : 'AI 분석'}
+                  ? t('에러 진단', 'Diagnose error')
+                  : t('AI 분석', 'AI analysis')}
               </span>
             </button>
           )}
@@ -686,7 +686,7 @@ export function NetworkDetailPanel({
               type="button"
               className="ai-trigger-btn"
               onClick={onAiGenerateTypes}
-              title="JSON 응답을 기반으로 TypeScript 인터페이스, Zod 스키마, Mock 데이터를 생성합니다"
+              title={t('JSON 응답을 기반으로 TypeScript 인터페이스, Zod 스키마, Mock 데이터를 생성합니다', 'Generate TypeScript interfaces, Zod schemas, and mock data from the JSON response')}
             >
               <span aria-hidden="true">✦</span>
               <span>TS/Zod</span>
@@ -696,8 +696,8 @@ export function NetworkDetailPanel({
             type="button"
             className="icon-btn"
             onClick={onToggleExpand}
-            title={expanded ? '목록과 함께 보기' : '상세 패널 크게 보기'}
-            aria-label={expanded ? 'Collapse detail panel' : 'Expand detail panel'}
+            title={expanded ? t('목록과 함께 보기', 'Show alongside the request list') : t('상세 패널 크게 보기', 'Expand request details')}
+            aria-label={expanded ? t('상세 패널 축소', 'Collapse detail panel') : t('상세 패널 확대', 'Expand detail panel')}
           >
             {expanded ? '⤡' : '⤢'}
           </button>
@@ -705,8 +705,8 @@ export function NetworkDetailPanel({
             type="button"
             className="icon-btn"
             onClick={onClose}
-            title="상세 패널 닫기 (Esc)"
-            aria-label="Close detail panel"
+            title={t('상세 패널 닫기 (Esc)', 'Close details (Esc)')}
+            aria-label={t('상세 패널 닫기', 'Close detail panel')}
           >
             ✕
           </button>
@@ -750,7 +750,7 @@ export function NetworkDetailPanel({
           aria-selected={activeTab === 'preview'}
           className={`detail-tab-btn ${activeTab === 'preview' ? 'active' : ''}`}
           onClick={() => setActiveTab('preview')}
-          title="이미지·JS·CSS·SVG·폰트·JSON 리소스 미리보기"
+          title={t('이미지·JS·CSS·SVG·폰트·JSON 리소스 미리보기', 'Preview images, JS, CSS, SVG, fonts, and JSON')}
         >
           Preview
           {previewKindBadge && (
@@ -768,7 +768,7 @@ export function NetworkDetailPanel({
         >
           Response
         </button>
-        <button type="button" role="tab" aria-selected={activeTab === 'compare'} className={`detail-tab-btn ${activeTab === 'compare' ? 'active' : ''}`} onClick={() => setActiveTab('compare')}>응답 비교</button>
+        <button type="button" role="tab" aria-selected={activeTab === 'compare'} className={`detail-tab-btn ${activeTab === 'compare' ? 'active' : ''}`} onClick={() => setActiveTab('compare')}>{t('응답 비교', 'Compare')}</button>
       </div>
 
       <div className="net-detail-body">

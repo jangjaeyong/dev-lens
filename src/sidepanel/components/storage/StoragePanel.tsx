@@ -1,3 +1,4 @@
+import { t, uiMessage } from '../../../shared/uiLanguage';
 import { useMemo, useState } from 'react';
 import type { StorageAreaTab } from '@shared/types/storage';
 import type { TabContext } from '@shared/types/tab';
@@ -22,7 +23,7 @@ const STORAGE_TABS: Array<{ id: StorageAreaTab; label: string }> = [
 
 function formatTime(ts?: number): string {
   if (!ts) return '--:--:--';
-  return new Date(ts).toLocaleTimeString();
+  return new Date(ts).toLocaleTimeString(t('ko-KR', 'en-US'));
 }
 
 export function StoragePanel({
@@ -104,7 +105,7 @@ export function StoragePanel({
     <div className="stg-panel">
       {/* Origin & Sync Status Strip */}
       <div className="stg-origin-bar">
-        <div className="stg-origin-info" title={origin || 'Origin 없음'}>
+        <div className="stg-origin-info" title={origin || t('Origin 없음', 'No origin')}>
           <span className="stg-origin-label">Origin</span>
           <code className="stg-origin-value">
             {isInspectable && origin ? origin : 'N/A'}
@@ -112,9 +113,9 @@ export function StoragePanel({
         </div>
         <span
           className="stg-sync-time"
-          title="브라우저/페이지 저장소와 마지막으로 동기화된 시각"
+          title={t('브라우저/페이지 저장소와 마지막으로 동기화된 시각', 'Last sync with browser or page storage')}
         >
-          {isLoading ? '동기화 중...' : `동기화 ${formatTime(snapshot?.timestamp)}`}
+          {isLoading ? t('동기화 중...', 'Syncing...') : t('동기화 ', 'Synced ') + formatTime(snapshot?.timestamp)}
         </span>
       </div>
 
@@ -122,7 +123,7 @@ export function StoragePanel({
       <div
         className="stg-subtabs"
         role="tablist"
-        aria-label="Storage area tabs"
+        aria-label={t('Storage 영역 선택', 'Storage area tabs')}
       >
         {STORAGE_TABS.map((tab) => {
           const active = activeSubTab === tab.id;
@@ -153,9 +154,9 @@ export function StoragePanel({
               setConfirmClear(false);
               setIsCreating((prev) => !prev);
             }}
-            title={`${activeTabLabel}에 새 항목 추가`}
+            title={t(`${activeTabLabel}에 새 항목 추가`, `Add an item to ${activeTabLabel}`)}
           >
-            <span>{isCreating ? '✕ 닫기' : '+ 추가'}</span>
+            <span>{isCreating ? t('✕ 닫기', '✕ Close') : t('+ 추가', '+ Add')}</span>
           </button>
 
           <button
@@ -163,9 +164,9 @@ export function StoragePanel({
             className="net-tool-btn"
             disabled={!connected || !isInspectable || isLoading}
             onClick={() => void refresh()}
-            title="현재 탭의 Storage 데이터 수동 새로고침"
+            title={t('현재 탭의 Storage 데이터 수동 새로고침', 'Refresh storage for the current tab')}
           >
-            {isLoading ? '새로고침...' : '↻ 새로고침'}
+            {isLoading ? t('새로고침...', 'Refreshing...') : t('↻ 새로고침', '↻ Refresh')}
           </button>
 
           <button
@@ -182,7 +183,7 @@ export function StoragePanel({
               setIsCreating(false);
               setConfirmClear((prev) => !prev);
             }}
-            title={`현재 ${activeTabLabel}의 모든 항목 비우기 (Clear All)`}
+            title={t(`현재 ${activeTabLabel}의 모든 항목 비우기 (Clear All)`, `Clear all items in ${activeTabLabel}`)}
           >
             Clear All
           </button>
@@ -190,21 +191,23 @@ export function StoragePanel({
 
         <span
           className="net-count-summary"
-          title="표시된 항목 수 / 전체 항목 수 · 대략적인 크기"
+          title={t('표시된 항목 수 / 전체 항목 수 · 대략적인 크기', 'Visible items / total items · approximate size')}
         >
           {hasActiveFilter
             ? `${activeFilteredCount}/${activeTotalCount}`
-            : `${activeTotalCount}개`}{' '}
+            : t(`${activeTotalCount}개`, `${activeTotalCount}`)}{' '}
           · {activeSizeLabel}
         </span>
       </div>
 
       {/* Inline Clear All Confirmation Bar */}
       {confirmClear && (
-        <div className="stg-confirm-bar" role="alertdialog" aria-label="Clear all confirmation">
+        <div className="stg-confirm-bar" role="alertdialog" aria-label={t('전체 비우기 확인', 'Clear all confirmation')}>
           <span className="stg-confirm-text">
-            현재 <strong>{activeTabLabel}</strong>의{' '}
-            <strong>{activeTotalCount}개</strong> 항목을 모두 비울까요?
+            {t(
+              `현재 ${activeTabLabel}의 ${activeTotalCount}개 항목을 모두 비울까요?`,
+              `Clear all items in ${activeTabLabel} (${activeTotalCount})?`,
+            )}
           </span>
           <div className="stg-confirm-actions">
             <button
@@ -213,7 +216,7 @@ export function StoragePanel({
               onClick={() => setConfirmClear(false)}
               disabled={isMutating}
             >
-              취소
+              {t('취소', 'Cancel')}
             </button>
             <button
               type="button"
@@ -221,7 +224,7 @@ export function StoragePanel({
               onClick={() => void handleConfirmClearAll()}
               disabled={!snapshot || isMutating}
             >
-              전체 비우기
+              {t('전체 비우기', 'Clear all')}
             </button>
           </div>
         </div>
@@ -246,10 +249,10 @@ export function StoragePanel({
             }}
             placeholder={
               activeSubTab === 'cookies'
-                ? 'Name, Value, Domain, Path 기준 필터링...'
-                : 'Key 또는 Value 기준 필터링...'
+                ? t('Name, Value, Domain, Path 기준 필터링...', 'Filter by name, value, domain, or path...')
+                : t('Key 또는 Value 기준 필터링...', 'Filter by key or value...')
             }
-            aria-label="Filter storage entries"
+            aria-label={t('Storage 항목 필터', 'Filter storage entries')}
             spellCheck={false}
           />
           {searchQuery && (
@@ -257,8 +260,8 @@ export function StoragePanel({
               type="button"
               className="net-search-clear"
               onClick={() => setSearchQuery('')}
-              aria-label="Clear search query"
-              title="검색어 지우기"
+              aria-label={t('검색어 지우기', 'Clear search query')}
+              title={t('검색어 지우기', 'Clear search')}
             >
               ✕
             </button>
@@ -269,7 +272,7 @@ export function StoragePanel({
       {/* Error Banner */}
       {displayError && (
         <div className="net-banner banner-error" role="alert">
-          <span className="net-banner-text">{displayError}</span>
+          <span className="net-banner-text">{uiMessage(displayError)}</span>
           <div className="stg-banner-actions">
             <button
               type="button"
@@ -277,14 +280,14 @@ export function StoragePanel({
               onClick={() => void refresh()}
               disabled={isLoading}
             >
-              재시도
+              {t('재시도', 'Retry')}
             </button>
             {error && (
               <button
                 type="button"
                 className="stg-banner-close"
                 onClick={clearError}
-                aria-label="Dismiss error"
+                aria-label={t('오류 닫기', 'Dismiss error')}
               >
                 ✕
               </button>
@@ -308,7 +311,7 @@ export function StoragePanel({
                 : '↻'}
           </span>
           <span className="net-banner-text">
-            {syncNotice.message}{' '}
+            {uiMessage(syncNotice.message)}{' '}
             <span className="stg-notice-time">
               ({formatTime(syncNotice.timestamp)})
             </span>
@@ -317,7 +320,7 @@ export function StoragePanel({
             type="button"
             className="stg-banner-close"
             onClick={clearNotice}
-            aria-label="Dismiss notice"
+            aria-label={t('알림 닫기', 'Dismiss notice')}
           >
             ✕
           </button>
@@ -328,30 +331,25 @@ export function StoragePanel({
       <div className="stg-body">
         {!connected ? (
           <div className="net-empty-state">
-            <div className="net-empty-title">확장 프로그램 연결 대기 중</div>
+            <div className="net-empty-title">{t('확장 프로그램 연결 대기 중', 'Waiting for the extension to connect')}</div>
             <p className="net-empty-desc">
-              Background Service Worker와 연결되면 현재 탭의 Storage를 자동으로
-              불러옵니다.
+              {t('Background Service Worker와 연결되면 현재 탭의 Storage를 자동으로 불러옵니다.', 'Storage for the current tab loads when the background service worker connects.')}
             </p>
           </div>
         ) : !isInspectable ? (
           <div className="net-empty-state">
             <div className="net-empty-title">
-              이 페이지의 Storage는 검사할 수 없습니다
+              {t('이 페이지의 Storage는 검사할 수 없습니다', 'Storage is unavailable on this page')}
             </div>
             <p className="net-empty-desc">
-              <code>chrome://</code>, 새 탭, Chrome Web Store 등 브라우저 보호
-              페이지에서는 보안 정책상 쿠키 및 Web Storage에 접근할 수 없습니다.
-              일반 <code>http://</code> 또는 <code>https://</code> 웹페이지로
-              이동하세요.
+              <code>chrome://</code>{t(', 새 탭, Chrome Web Store 등 브라우저 보호 페이지에서는 보안 정책상 쿠키 및 Web Storage에 접근할 수 없습니다. 일반 ', ', the new tab page, and the Chrome Web Store restrict access to cookies and web storage. Open an ')}<code>http://</code>{t(' 또는 ', ' or ')}<code>https://</code>{t(' 웹페이지로 이동하세요.', ' page.')}
             </p>
           </div>
         ) : isLoading && !snapshot ? (
           <div className="net-empty-state">
-            <div className="net-empty-title">Storage 불러오는 중...</div>
+            <div className="net-empty-title">{t('Storage 불러오는 중...', 'Loading storage...')}</div>
             <p className="net-empty-desc">
-              <code>{origin || activeTab?.url}</code>의 Cookies, Local Storage,
-              Session Storage를 조회하고 있습니다.
+              <code>{origin || activeTab?.url}</code>{t('의 Cookies, Local Storage, Session Storage를 조회하고 있습니다.', ' — reading cookies, local storage, and session storage.')}
             </p>
           </div>
         ) : activeSubTab === 'cookies' ? (

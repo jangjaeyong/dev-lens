@@ -31,17 +31,17 @@ export function ratePerformanceMetric(
   return 'poor';
 }
 
-export function getRatingLabel(rating: MetricRating): string {
+export function getRatingLabel(rating: MetricRating, language: 'ko' | 'en' = 'ko'): string {
   switch (rating) {
     case 'good':
-      return '양호';
+      return language === 'ko' ? '양호' : 'Good';
     case 'needs-improvement':
-      return '개선 필요';
+      return language === 'ko' ? '개선 필요' : 'Needs improvement';
     case 'poor':
-      return '느림';
+      return language === 'ko' ? '느림' : 'Poor';
     case 'na':
     default:
-      return '미측정';
+      return language === 'ko' ? '미측정' : 'Not measured';
   }
 }
 

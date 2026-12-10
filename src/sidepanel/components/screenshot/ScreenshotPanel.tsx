@@ -1,3 +1,4 @@
+import { getUiLanguage, t, uiMessage } from '@shared/uiLanguage';
 import { useEffect, useState } from 'react';
 import type { ScreenshotProgressEvent } from '@shared/types/screenshot';
 import type { TabContext } from '@shared/types/tab';
@@ -41,19 +42,19 @@ function computeProgressPercent(progress: ScreenshotProgressEvent | null): numbe
 function getStageLabel(stage?: ScreenshotProgressEvent['stage']): string {
   switch (stage) {
     case 'preparing':
-      return '준비 중';
+      return t('준비 중', 'Preparing');
     case 'capturing':
-      return '분할 캡처 중';
+      return t('분할 캡처 중', 'Capturing sections');
     case 'restoring':
-      return '페이지 복원 중';
+      return t('페이지 복원 중', 'Restoring page');
     case 'stitching':
-      return '고해상도 병합 중';
+      return t('고해상도 병합 중', 'Stitching image');
     case 'done':
-      return '완료';
+      return t('완료', 'Complete');
     case 'cancelled':
-      return '취소됨';
+      return t('취소됨', 'Canceled');
     default:
-      return '진행 중';
+      return t('진행 중', 'In progress');
   }
 }
 
@@ -139,12 +140,12 @@ export function ScreenshotPanel({
             className="cap-primary-btn"
             disabled={!connected || !isInspectable || isCapturing}
             onClick={() => void captureFullPage()}
-            title="웹페이지를 끝까지 자동 스크롤하며 분할 캡처 후 하나의 고해상도 PNG로 병합합니다"
+            title={t('웹페이지를 끝까지 자동 스크롤하며 분할 캡처 후 하나의 고해상도 PNG로 병합합니다', 'Scroll through the page and stitch the captured sections into one high-resolution PNG')}
           >
             <span>
               {isCapturing && capturingMode === 'full-page'
-                ? '⟳ 전체 캡처 중...'
-                : '전체 화면 캡처'}
+                ? t('⟳ 전체 캡처 중...', '⟳ Capturing page…')
+                : t('전체 화면 캡처', 'Capture full page')}
             </span>
           </button>
 
@@ -153,11 +154,11 @@ export function ScreenshotPanel({
             className="net-tool-btn"
             disabled={!connected || !isInspectable || isCapturing}
             onClick={() => void captureViewport()}
-            title="스크롤 없이 현재 화면(Viewport)만 즉시 캡처합니다"
+            title={t('스크롤 없이 현재 화면(Viewport)만 즉시 캡처합니다', 'Capture the visible viewport')}
           >
             {isCapturing && capturingMode === 'viewport'
-              ? '캡처 중...'
-              : '현재 화면만'}
+              ? t('캡처 중...', 'Capturing…')
+              : t('현재 화면만', 'Capture viewport')}
           </button>
 
           {isCapturing && (
@@ -165,9 +166,9 @@ export function ScreenshotPanel({
               type="button"
               className="stg-btn stg-btn-danger stg-btn-xs"
               onClick={() => void cancelCapture()}
-              title="진행 중인 캡처를 중지하고 페이지를 원래 상태로 복원합니다"
+              title={t('진행 중인 캡처를 중지하고 페이지를 원래 상태로 복원합니다', 'Stop the capture and restore the page')}
             >
-              취소
+              {t('취소', 'Cancel')}
             </button>
           )}
         </div>
@@ -177,7 +178,7 @@ export function ScreenshotPanel({
       <div className="cap-options-bar">
         <label
           className="cap-option-check"
-          title="스크롤 캡처 중 position:fixed 헤더는 첫 화면에만 유지하고 이후 영역에서는 임시 숨김 처리하며, position:sticky 요소는 원래 위치에 한 번만 렌더링되도록 임시 조정합니다"
+          title={t('스크롤 캡처 중 position:fixed 헤더는 첫 화면에만 유지하고 이후 영역에서는 임시 숨김 처리하며, position:sticky 요소는 원래 위치에 한 번만 렌더링되도록 임시 조정합니다', 'Show fixed headers in the first section only and capture sticky elements once at their original position')}
         >
           <input
             type="checkbox"
@@ -185,9 +186,9 @@ export function ScreenshotPanel({
             disabled={isCapturing}
             onChange={(e) => setHideFixedElements(e.target.checked)}
           />
-          <span>고정 헤더(fixed / sticky) 중복 방지</span>
+          <span>{t('고정 헤더(fixed / sticky) 중복 방지', 'Prevent duplicate fixed / sticky headers')}</span>
         </label>
-        <span className="cap-option-hint">Offscreen Canvas 병합</span>
+        <span className="cap-option-hint">{t('Offscreen Canvas 병합', 'Offscreen Canvas stitching')}</span>
       </div>
 
       {/* Live Progress Strip */}
@@ -212,7 +213,7 @@ export function ScreenshotPanel({
             />
           </div>
           {progress.message && (
-            <div className="cap-progress-msg">{progress.message}</div>
+            <div className="cap-progress-msg">{uiMessage(progress.message)}</div>
           )}
         </div>
       )}
@@ -220,12 +221,12 @@ export function ScreenshotPanel({
       {/* Error Banner */}
       {error && (
         <div className="net-banner banner-error" role="alert">
-          <span className="net-banner-text">{error}</span>
+          <span className="net-banner-text">{uiMessage(error)}</span>
           <button
             type="button"
             className="stg-banner-close"
             onClick={clearError}
-            aria-label="Dismiss error"
+            aria-label={t('오류 닫기', 'Dismiss error')}
           >
             ✕
           </button>
@@ -235,19 +236,21 @@ export function ScreenshotPanel({
       {/* Warning Banner (e.g., infinite scroll cap or downscale) */}
       {!error && captureResult?.warning && (
         <div className="net-banner banner-warn" role="status">
-          <span className="net-banner-text">{captureResult.warning}</span>
+          <span className="net-banner-text">
+            {captureResult.warning.split(/(?<=\.)\s+/).map((message) => uiMessage(message)).join(' ')}
+          </span>
         </div>
       )}
 
       {/* Status Notice Banner */}
       {!error && statusNotice && (
         <div className="net-banner banner-verified" role="status" aria-live="polite">
-          <span className="net-banner-text">{statusNotice}</span>
+          <span className="net-banner-text">{uiMessage(statusNotice)}</span>
           <button
             type="button"
             className="stg-banner-close"
             onClick={clearNotice}
-            aria-label="Dismiss notice"
+            aria-label={t('알림 닫기', 'Dismiss notice')}
           >
             ✕
           </button>
@@ -258,21 +261,21 @@ export function ScreenshotPanel({
       <div className="cap-body">
         {!connected ? (
           <div className="net-empty-state">
-            <div className="net-empty-title">확장 프로그램 연결 대기 중</div>
+            <div className="net-empty-title">{t('확장 프로그램 연결 대기 중', 'Waiting for the extension to connect')}</div>
             <p className="net-empty-desc">
-              Background Service Worker와 연결되면 현재 탭을 전체 화면으로 캡처할
-              수 있습니다.
+              {t('Background Service Worker와 연결되면 현재 탭을 전체 화면으로 캡처할 수 있습니다.',
+                'You can capture this tab when the background service worker connects.')}
             </p>
           </div>
         ) : !isInspectable && !captureResult ? (
           <div className="net-empty-state">
             <div className="net-empty-title">
-              이 페이지는 캡처할 수 없습니다
+              {t('이 페이지는 캡처할 수 없습니다', 'Capture is unavailable on this page')}
             </div>
             <p className="net-empty-desc">
-              <code>chrome://</code>, 새 탭, Chrome Web Store 등 브라우저 보호
-              페이지에서는 스크롤 제어 및 화면 캡처 API를 실행할 수 없습니다. 일반{' '}
-              <code>http://</code> 또는 <code>https://</code> 웹페이지로 이동하세요.
+              {t('chrome://, 새 탭, Chrome Web Store 등 브라우저 보호 페이지에서는 스크롤 제어 및 화면 캡처 API를 실행할 수 없습니다.',
+                'Scrolling and screen capture are unavailable on protected pages such as chrome:// URLs, new tabs, and the Chrome Web Store.')} {' '}
+              {t('일반 HTTP 또는 HTTPS 웹페이지로 이동하세요.', 'Open an HTTP or HTTPS page.')}
             </p>
           </div>
         ) : captureResult && previewUrl ? (
@@ -280,32 +283,32 @@ export function ScreenshotPanel({
             {/* Capture Metadata Badges */}
             <div className="cap-meta-strip">
               <div className="cap-meta-chips">
-                <span className="cap-meta-pill" title="최종 병합된 PNG 해상도 (물리 픽셀)">
-                  {captureResult.width.toLocaleString()} ×{' '}
-                  {captureResult.height.toLocaleString()} px
+                <span className="cap-meta-pill" title={t('최종 병합된 PNG 해상도 (물리 픽셀)', 'Final PNG dimensions in physical pixels')}>
+                  {captureResult.width.toLocaleString(getUiLanguage())} ×{' '}
+                  {captureResult.height.toLocaleString(getUiLanguage())} px
                 </span>
-                <span className="cap-meta-pill" title="PNG 파일 크기">
+                <span className="cap-meta-pill" title={t('PNG 파일 크기', 'PNG file size')}>
                   {formatTransferBytes(captureResult.byteSize)}
                 </span>
-                <span className="cap-meta-pill" title="디스플레이 픽셀 밀도 (DPR)">
+                <span className="cap-meta-pill" title={t('디스플레이 픽셀 밀도 (DPR)', 'Device pixel ratio (DPR)')}>
                   DPR {dprLabel}
                 </span>
-                <span className="cap-meta-pill" title="분할 캡처 후 병합된 영역 수">
+                <span className="cap-meta-pill" title={t('분할 캡처 후 병합된 영역 수', 'Number of captured sections stitched together')}>
                   {captureResult.mode === 'full-page'
-                    ? `${captureResult.sliceCount}영역 병합`
-                    : '현재 화면'}
+                    ? t(`${captureResult.sliceCount}영역 병합`, `Sections stitched: ${captureResult.sliceCount}`)
+                    : t('현재 화면', 'Viewport')}
                 </span>
                 {(captureResult.fixedHiddenCount > 0 ||
                   captureResult.stickyAdjustedCount > 0) && (
                   <span
                     className="cap-meta-pill cap-pill-accent"
-                    title="중복 캡처 방지를 위해 캡처 중 임시 조정 후 복원된 고정/스티키 요소 수"
+                    title={t('중복 캡처 방지를 위해 캡처 중 임시 조정 후 복원된 고정/스티키 요소 수', 'Number of fixed and sticky elements temporarily adjusted to prevent duplicates')}
                   >
                     fixed {captureResult.fixedHiddenCount} · sticky{' '}
-                    {captureResult.stickyAdjustedCount} 처리
+                    {captureResult.stickyAdjustedCount}{t(' 처리', ' adjusted')}
                   </span>
                 )}
-                <span className="cap-meta-pill" title="캡처 및 병합 총 소요 시간">
+                <span className="cap-meta-pill" title={t('캡처 및 병합 총 소요 시간', 'Total capture and stitching time')}>
                   {formatDurationMs(captureResult.durationMs)}
                 </span>
               </div>
@@ -313,13 +316,13 @@ export function ScreenshotPanel({
 
             {/* Preview Controls & Download Bar */}
             <div className="cap-preview-bar">
-              <div className="cap-zoom-group" role="group" aria-label="Preview zoom">
+              <div className="cap-zoom-group" role="group" aria-label={t('미리보기 배율', 'Preview zoom')}>
                 <button
                   type="button"
                   className={`cap-zoom-btn ${zoomMode === 'fit' ? 'active' : ''}`}
                   onClick={() => setZoomMode('fit')}
                 >
-                  폭 맞춤
+                  {t('폭 맞춤', 'Fit to width')}
                 </button>
                 <button
                   type="button"
@@ -335,8 +338,8 @@ export function ScreenshotPanel({
                   type="button"
                   className="cap-zoom-btn"
                   onClick={handleZoomOut}
-                  aria-label="Zoom out"
-                  title="축소"
+                  aria-label={t('축소', 'Zoom out')}
+                  title={t('축소', 'Zoom out')}
                 >
                   −
                 </button>
@@ -344,8 +347,8 @@ export function ScreenshotPanel({
                   type="button"
                   className="cap-zoom-btn"
                   onClick={handleZoomIn}
-                  aria-label="Zoom in"
-                  title="확대"
+                  aria-label={t('확대', 'Zoom in')}
+                  title={t('확대', 'Zoom in')}
                 >
                   +
                 </button>
@@ -356,26 +359,26 @@ export function ScreenshotPanel({
                   type="button"
                   className="net-tool-btn"
                   onClick={openInNewTab}
-                  title="병합된 원본 고해상도 이미지를 새 탭에서 열기"
+                  title={t('병합된 원본 고해상도 이미지를 새 탭에서 열기', 'Open the full-resolution image in a new tab')}
                 >
-                  새 탭
+                  {t('새 탭', 'New tab')}
                 </button>
                 <button
                   type="button"
                   className="net-tool-btn"
                   onClick={clearCapture}
                   disabled={isCapturing}
-                  title="미리보기 초기화"
+                  title={t('미리보기 초기화', 'Clear preview')}
                 >
-                  지우기
+                  {t('지우기', 'Clear')}
                 </button>
                 <button
                   type="button"
                   className="cap-download-btn"
                   onClick={downloadPng}
-                  title="병합된 고해상도 이미지를 PNG 파일로 저장합니다"
+                  title={t('병합된 고해상도 이미지를 PNG 파일로 저장합니다', 'Save the full-resolution image as a PNG')}
                 >
-                  ⬇ PNG 다운로드
+                  {t('⬇ PNG 다운로드', '⬇ Download PNG')}
                 </button>
               </div>
             </div>
@@ -385,13 +388,13 @@ export function ScreenshotPanel({
               <div className="cap-preview-canvas-wrap">
                 <img
                   src={previewUrl}
-                  alt={captureResult.title || 'Full-page screenshot preview'}
+                  alt={captureResult.title || t('캡처 미리보기', 'Screenshot preview')}
                   className="cap-preview-img"
                   style={imageWidthStyle}
                   onClick={() =>
                     setZoomMode((prev) => (prev === 'fit' ? 'actual' : 'fit'))
                   }
-                  title="클릭하여 폭 맞춤 / 100% 크기 전환"
+                  title={t('클릭하여 폭 맞춤 / 100% 크기 전환', 'Click to switch between fit to width and actual size')}
                 />
               </div>
             </div>
@@ -402,7 +405,7 @@ export function ScreenshotPanel({
                 {captureResult.title || captureResult.url}
               </span>
               <span className="cap-source-time">
-                {new Date(captureResult.capturedAt).toLocaleTimeString()}
+                {new Date(captureResult.capturedAt).toLocaleTimeString(getUiLanguage())}
               </span>
             </div>
           </div>
@@ -411,13 +414,13 @@ export function ScreenshotPanel({
             <div className="cap-empty-icon" aria-hidden="true">
               ⛶
             </div>
-            <div className="net-empty-title">전체 화면(Full-page) 캡처</div>
+            <div className="net-empty-title">{t('전체 화면(Full-page) 캡처', 'Full-page screenshot')}</div>
             <p className="net-empty-desc">
-              스크롤이 긴 웹페이지도 맨 위부터 끝까지 자동으로 분할 캡처한 뒤
-              Offscreen Canvas에서 하나의 고해상도 PNG로 병합합니다.
+              {t('스크롤이 긴 웹페이지도 맨 위부터 끝까지 자동으로 분할 캡처한 뒤 Offscreen Canvas에서 하나의 고해상도 PNG로 병합합니다.',
+                'Capture a scrolling page from top to bottom and stitch the sections into a single high-resolution PNG using Offscreen Canvas.')}
               <br />
-              캡처 중 <code>position: fixed</code> · <code>sticky</code> 고정
-              헤더가 중복 찍히지 않도록 자동 처리한 뒤 원래 상태로 복원합니다.
+              {t('캡처 중 fixed · sticky 헤더가 중복 찍히지 않도록 자동 처리한 뒤 원래 상태로 복원합니다.',
+                'With duplicate prevention enabled, fixed and sticky headers appear only once and return to their original state after capture.')}
             </p>
             <button
               type="button"
@@ -425,7 +428,7 @@ export function ScreenshotPanel({
               disabled={!connected || !isInspectable || isCapturing}
               onClick={() => void captureFullPage()}
             >
-              전체 화면 캡처 시작
+              {t('전체 화면 캡처 시작', 'Capture full page')}
             </button>
           </div>
         )}

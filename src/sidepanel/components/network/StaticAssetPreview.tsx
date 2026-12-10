@@ -1,3 +1,4 @@
+import { t, uiMessage } from '../../../shared/uiLanguage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
@@ -436,9 +437,9 @@ export function StaticAssetPreview({
         {responseBody?.fetchedFromUrl && (
           <span
             className="count-chip"
-            title="브라우저 캐시/원본 URL에서 직접 불러온 미리보기"
+            title={t('브라우저 캐시/원본 URL에서 직접 불러온 미리보기', 'Preview loaded directly from the URL or browser cache')}
           >
-            URL 로드
+            {t('URL 로드', 'From URL')}
           </span>
         )}
         {responseBody?.truncated && (
@@ -452,24 +453,24 @@ export function StaticAssetPreview({
           className="mini-action-btn"
           onClick={handleDownloadAsset}
           disabled={request.state === 'pending'}
-          title="이 리소스를 로컬 파일로 저장"
+          title={t('이 리소스를 로컬 파일로 저장', 'Save this resource to a local file')}
         >
-          다운로드
+          {t('다운로드', 'Download')}
         </button>
         <button
           type="button"
           className="mini-action-btn"
           onClick={() => openExternalUrl(request.url)}
-          title="원본 리소스 URL을 새 탭에서 열기"
+          title={t('원본 리소스 URL을 새 탭에서 열기', 'Open the original resource URL in a new tab')}
         >
-          새 탭
+          {t('새 탭', 'New tab')}
         </button>
         <button
           type="button"
           className="mini-action-btn"
           onClick={onReloadBody}
           disabled={isLoadingBody || request.state === 'pending'}
-          title="응답 본문 다시 불러오기"
+          title={t('응답 본문 다시 불러오기', 'Reload response body')}
         >
           ↻
         </button>
@@ -481,7 +482,7 @@ export function StaticAssetPreview({
     return (
       <div className="detail-section detail-section-fill">
         {renderHeaderBar()}
-        <div className="detail-muted">요청 완료를 기다리는 중...</div>
+        <div className="detail-muted">{t('요청 완료를 기다리는 중...', 'Waiting for the request to complete...')}</div>
       </div>
     );
   }
@@ -490,7 +491,7 @@ export function StaticAssetPreview({
     return (
       <div className="detail-section detail-section-fill">
         {renderHeaderBar()}
-        <div className="detail-muted">리소스 미리보기를 불러오는 중...</div>
+        <div className="detail-muted">{t('리소스 미리보기를 불러오는 중...', 'Loading resource preview...')}</div>
       </div>
     );
   }
@@ -526,7 +527,7 @@ export function StaticAssetPreview({
                 className="mini-action-btn"
                 onClick={() => setSvgViewMode('code')}
               >
-                SVG 코드
+                {t('SVG 코드', 'SVG source')}
               </button>
             )}
             <button
@@ -534,43 +535,43 @@ export function StaticAssetPreview({
               className="mini-action-btn"
               onClick={() => void triggerCopy('img-url', request.url)}
             >
-              {copiedKey === 'img-url' ? '복사됨' : 'URL 복사'}
+              {copiedKey === 'img-url' ? t('복사됨', 'Copied') : t('URL 복사', 'Copy URL')}
             </button>
           </>,
         )}
 
         <div className="static-toolbar-strip">
-          <div className="static-seg-group" role="group" aria-label="Image background">
+          <div className="static-seg-group" role="group" aria-label={t('이미지 배경', 'Image background')}>
             <button
               type="button"
               className={`static-seg-btn ${imageBg === 'checker' ? 'active' : ''}`}
               onClick={() => setImageBg('checker')}
             >
-              체크
+              {t('체크', 'Checkerboard')}
             </button>
             <button
               type="button"
               className={`static-seg-btn ${imageBg === 'dark' ? 'active' : ''}`}
               onClick={() => setImageBg('dark')}
             >
-              다크
+              {t('다크', 'Dark')}
             </button>
             <button
               type="button"
               className={`static-seg-btn ${imageBg === 'light' ? 'active' : ''}`}
               onClick={() => setImageBg('light')}
             >
-              라이트
+              {t('라이트', 'Light')}
             </button>
           </div>
 
-          <div className="static-seg-group" role="group" aria-label="Image zoom">
+          <div className="static-seg-group" role="group" aria-label={t('이미지 확대 및 축소', 'Image zoom')}>
             <button
               type="button"
               className={`static-seg-btn ${zoomMode === 'fit' ? 'active' : ''}`}
               onClick={() => setZoomMode('fit')}
             >
-              맞춤
+              {t('맞춤', 'Fit')}
             </button>
             <button
               type="button"
@@ -590,7 +591,7 @@ export function StaticAssetPreview({
                 setCustomZoom(Math.max(25, base - 25));
                 setZoomMode('custom');
               }}
-              aria-label="Zoom out"
+              aria-label={t('축소', 'Zoom out')}
             >
               −
             </button>
@@ -602,7 +603,7 @@ export function StaticAssetPreview({
                 setCustomZoom(Math.min(400, base + 25));
                 setZoomMode('custom');
               }}
-              aria-label="Zoom in"
+              aria-label={t('확대', 'Zoom in')}
             >
               +
             </button>
@@ -612,8 +613,8 @@ export function StaticAssetPreview({
         <div className={`static-image-stage bg-${imageBg}`}>
           {imgLoadFailed ? (
             <div className="detail-muted">
-              이미지를 렌더링할 수 없습니다. 상단의 <strong>새 탭</strong>{' '}
-              버튼으로 원본 URL을 확인하세요.
+              {t('이미지를 렌더링할 수 없습니다. 상단의 ', 'Unable to render this image. Select ')}<strong>{t('새 탭', 'New tab')}</strong>{' '}
+              {t('버튼으로 원본 URL을 확인하세요.', 'to open the original URL.')}
             </div>
           ) : (
             <img
@@ -636,13 +637,13 @@ export function StaticAssetPreview({
         <div className="static-meta-footer">
           {naturalDims && (
             <span className="static-meta-item">
-              해상도: {naturalDims.width} × {naturalDims.height} px
+              {t('해상도: ', 'Dimensions: ')}{naturalDims.width} × {naturalDims.height} px
             </span>
           )}
           <span className="static-meta-item">MIME: {resolvedMime}</span>
           {request.transferSize !== undefined && (
             <span className="static-meta-item">
-              전송: {formatBytes(request.transferSize)}
+              {t('전송: ', 'Transferred: ')}{formatBytes(request.transferSize)}
             </span>
           )}
         </div>
@@ -661,16 +662,15 @@ export function StaticAssetPreview({
             className="static-font-input"
             value={fontSample}
             onChange={(e) => setFontSample(e.target.value)}
-            placeholder="미리보기 문구를 입력하세요..."
-            aria-label="Font preview sample text"
+            placeholder={t('미리보기 문구를 입력하세요...', 'Enter sample text...')}
+            aria-label={t('폰트 미리보기 문구', 'Font preview sample text')}
           />
 
           {fontStatus === 'loading' ? (
-            <div className="detail-muted">웹 폰트를 불러오는 중...</div>
+            <div className="detail-muted">{t('웹 폰트를 불러오는 중...', 'Loading web font...')}</div>
           ) : fontStatus === 'error' ? (
             <div className="detail-muted">
-              폰트 미리보기를 로드할 수 없습니다 ({resolvedMime}). 다운로드 후
-              확인해 주세요.
+              {t('폰트 미리보기를 로드할 수 없습니다 (', 'Unable to preview the font (')}{resolvedMime}{t('). 다운로드 후 확인해 주세요.', '). Download the file to inspect it.')}
             </div>
           ) : (
             <div
@@ -722,7 +722,7 @@ export function StaticAssetPreview({
           <span className="static-meta-item">MIME: {resolvedMime}</span>
           {responseBody && responseBody.size > 0 && (
             <span className="static-meta-item">
-              크기: {formatBytes(responseBody.size)}
+              {t('크기: ', 'Size: ')}{formatBytes(responseBody.size)}
             </span>
           )}
         </div>
@@ -740,7 +740,7 @@ export function StaticAssetPreview({
             className="mini-action-btn"
             onClick={() => void triggerCopy('json-copy', responseJson)}
           >
-            {copiedKey === 'json-copy' ? '복사됨' : '복사'}
+            {copiedKey === 'json-copy' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
           </button>,
         )}
         <JsonViewer formattedJson={responseJson} />
@@ -760,7 +760,7 @@ export function StaticAssetPreview({
       return (
         <div className="detail-section detail-section-fill">
           {renderHeaderBar()}
-          <div className="detail-muted">{responseBody.unavailableReason}</div>
+          <div className="detail-muted">{uiMessage(responseBody.unavailableReason)}</div>
         </div>
       );
     }
@@ -769,7 +769,7 @@ export function StaticAssetPreview({
       return (
         <div className="detail-section detail-section-fill">
           {renderHeaderBar()}
-          <div className="detail-muted">미리볼 텍스트 본문이 비어 있습니다.</div>
+          <div className="detail-muted">{t('미리볼 텍스트 본문이 비어 있습니다.', 'The text body is empty.')}</div>
         </div>
       );
     }
@@ -797,7 +797,7 @@ export function StaticAssetPreview({
                 className="mini-action-btn"
                 onClick={() => setSvgViewMode('visual')}
               >
-                이미지 보기
+                {t('이미지 보기', 'Show image')}
               </button>
             )}
             <button
@@ -805,7 +805,7 @@ export function StaticAssetPreview({
               className="mini-action-btn"
               onClick={() => void triggerCopy('code-copy', displayCode)}
             >
-              {copiedKey === 'code-copy' ? '복사됨' : '복사'}
+              {copiedKey === 'code-copy' ? t('복사됨', 'Copied') : t('복사', 'Copy')}
             </button>
           </>,
         )}
@@ -818,22 +818,22 @@ export function StaticAssetPreview({
                 type="button"
                 className={`static-pill-btn ${prettyPrint ? 'active' : ''}`}
                 onClick={() => setPrettyPrint((v) => !v)}
-                title="압축(Minified)된 JS/CSS/HTML 코드를 읽기 쉽게 들여쓰기 정리합니다"
+                title={t('압축(Minified)된 JS/CSS/HTML 코드를 읽기 쉽게 들여쓰기 정리합니다', 'Format minified JS, CSS, or HTML for easier reading')}
               >
-                {'{}'} {prettyPrint ? '정리됨' : '정리'}
-                {isMinified && !prettyPrint ? ' (압축)' : ''}
+                {'{}'} {prettyPrint ? t('정리됨', 'Formatted') : t('정리', 'Format')}
+                {isMinified && !prettyPrint ? t(' (압축)', ' (minified)') : ''}
               </button>
             )}
             <button
               type="button"
               className={`static-pill-btn ${wordWrap ? 'active' : ''}`}
               onClick={() => setWordWrap((v) => !v)}
-              title="긴 코드 줄바꿈 전환"
+              title={t('긴 코드 줄바꿈 전환', 'Toggle wrapping for long lines')}
             >
-              줄바꿈
+              {t('줄바꿈', 'Wrap lines')}
             </button>
             <span className="static-line-count">
-              {codeLines.length.toLocaleString()}줄
+              {codeLines.length.toLocaleString()}{t('줄', ' lines')}
             </span>
           </div>
 
@@ -857,8 +857,8 @@ export function StaticAssetPreview({
                   );
                 }
               }}
-              placeholder="파일 내 검색..."
-              aria-label="Search inside static file"
+              placeholder={t('파일 내 검색...', 'Find in file...')}
+              aria-label={t('파일 내 검색', 'Search inside static file')}
               spellCheck={false}
             />
             {normalizedSearch && (
@@ -879,7 +879,7 @@ export function StaticAssetPreview({
                         matchedLineNumbers.length,
                     )
                   }
-                  aria-label="Previous match"
+                  aria-label={t('이전 검색 결과', 'Previous match')}
                 >
                   ↑
                 </button>
@@ -892,7 +892,7 @@ export function StaticAssetPreview({
                       (curr) => (curr + 1) % matchedLineNumbers.length,
                     )
                   }
-                  aria-label="Next match"
+                  aria-label={t('다음 검색 결과', 'Next match')}
                 >
                   ↓
                 </button>
@@ -904,7 +904,7 @@ export function StaticAssetPreview({
         <div
           className={`static-code-viewport ${wordWrap ? 'is-wrapped' : ''}`}
           role="region"
-          aria-label={`${getPreviewKindLabel(previewKind)} preview`}
+          aria-label={getPreviewKindLabel(previewKind) + t(' 미리보기', ' preview')}
         >
           <pre className="static-code-pre">
             {visibleLines.map((line, idx) => {
@@ -934,10 +934,7 @@ export function StaticAssetPreview({
           </pre>
           {truncatedLineRender && (
             <div className="static-truncated-foot">
-              파일이 매우 커서 처음 {MAX_RENDER_LINES.toLocaleString()}줄만
-              표시했습니다 (전체 {codeLines.length.toLocaleString()}줄). 전체
-              내용은 <strong>복사</strong> 또는 <strong>다운로드</strong>를
-              이용하세요.
+              {t('파일이 매우 커서 처음 ', 'Showing the first ')}{MAX_RENDER_LINES.toLocaleString()}{t('줄만 표시했습니다 (전체 ', ' lines of ')}{codeLines.length.toLocaleString()}{t('줄). 전체 내용은 ', '. To view the full file, select ')}<strong>{t('복사', 'Copy')}</strong>{t(' 또는 ', ' or ')}<strong>{t('다운로드', 'Download')}</strong>{t('를 이용하세요.', '.')}
             </div>
           )}
         </div>
@@ -950,8 +947,8 @@ export function StaticAssetPreview({
     <div className="detail-section detail-section-fill">
       {renderHeaderBar()}
       <div className="detail-muted">
-        {responseBody?.unavailableReason ||
-          `바이너리 리소스 (${resolvedMime}, ${formatBytes(responseBody?.size ?? request.transferSize)}) — 상단의 다운로드 또는 새 탭 버튼으로 파일을 확인하세요.`}
+        {responseBody?.unavailableReason ? uiMessage(responseBody.unavailableReason) :
+          t(`바이너리 리소스 (${resolvedMime}, ${formatBytes(responseBody?.size ?? request.transferSize)}) — 상단의 다운로드 또는 새 탭 버튼으로 파일을 확인하세요.`, `Binary resource (${resolvedMime}, ${formatBytes(responseBody?.size ?? request.transferSize)}). Select Download or New tab to inspect the file.`)}
       </div>
     </div>
   );

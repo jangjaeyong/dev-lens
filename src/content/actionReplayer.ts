@@ -343,7 +343,7 @@ async function executeReplayAction(
   const visualPause = Math.max(80, Math.round(180 / speed));
 
   if (action.type === 'assertion') {
-    updateBadge(stepNumber, totalSteps, '검증');
+    updateBadge(stepNumber, totalSteps, 'ASSERT');
     return waitForAssertion(action, signal);
   }
 

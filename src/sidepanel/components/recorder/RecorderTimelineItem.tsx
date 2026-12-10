@@ -1,3 +1,4 @@
+import { getUiLanguage, t, uiMessage } from '@shared/uiLanguage';
 import { useEffect, useRef, useState } from 'react';
 import type { RecordedAction, ReplayStepResult } from '@shared/types/recorder';
 import {
@@ -18,7 +19,7 @@ interface RecorderTimelineItemProps {
 
 function formatPreciseClock(timestamp: number): string {
   const date = new Date(timestamp);
-  const base = date.toLocaleTimeString('ko-KR', {
+  const base = date.toLocaleTimeString(t('ko-KR', 'en-US'), {
     hour12: false,
     hour: '2-digit',
     minute: '2-digit',
@@ -45,7 +46,7 @@ function getBadgeMeta(type: RecordedAction['type']): {
 } {
   switch (type) {
     case 'assertion':
-      return { label: '검증', className: 'rec-type-assertion' };
+      return { label: t('검증', 'Assertion'), className: 'rec-type-assertion' };
     case 'click':
       return { label: 'CLICK', className: 'rec-type-click' };
     case 'input':
@@ -71,6 +72,7 @@ export function RecorderTimelineItem({
   const [copiedSelector, setCopiedSelector] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const badge = getBadgeMeta(action.type);
+  const recordedTime = formatPreciseClock(action.timestamp);
   const replayStatus = replayResult?.status;
 
   useEffect(() => {
@@ -126,16 +128,16 @@ export function RecorderTimelineItem({
               {replayStatus === 'running' && (
                 <span
                   className="rec-replay-pill replay-running"
-                  title="현재 실행 중인 단계"
+                  title={t('현재 실행 중인 단계', 'Current replay step')}
                 >
-                  ▶ 실행 중
+                  {t('▶ 실행 중', '▶ Running')}
                 </span>
               )}
-              {replayStatus === 'stopped' && <span className="rec-replay-pill" title="이 단계에서 재생을 중지했습니다">중지됨</span>}
+              {replayStatus === 'stopped' && <span className="rec-replay-pill" title={t('이 단계에서 재생을 중지했습니다', 'Replay stopped at this step')}>{t('중지됨', 'Stopped')}</span>}
               {replayStatus === 'success' && (
                 <span
                   className="rec-replay-pill replay-ok"
-                  title="재생 성공"
+                  title={t('재생 성공', 'Step passed')}
                 >
                   ✓
                 </span>
@@ -143,7 +145,7 @@ export function RecorderTimelineItem({
               {replayStatus === 'warning' && (
                 <span
                   className="rec-replay-pill replay-warn"
-                  title={replayResult?.message ?? '경고'}
+                  title={replayResult?.message ? uiMessage(replayResult.message) : t('경고', 'Warning')}
                 >
                   ⚠
                 </span>
@@ -151,7 +153,7 @@ export function RecorderTimelineItem({
               {replayStatus === 'error' && (
                 <span
                   className="rec-replay-pill replay-err"
-                  title={replayResult?.message ?? '실패'}
+                  title={replayResult?.message ? uiMessage(replayResult.message) : t('실패', 'Failed')}
                 >
                   ✕
                 </span>
@@ -167,7 +169,7 @@ export function RecorderTimelineItem({
               )}
               {action.type === 'navigation' && (
                 <span className="rec-tag-chip">
-                  {getNavigationKindLabel(action.navigationKind)}
+                  {getNavigationKindLabel(action.navigationKind, getUiLanguage())}
                 </span>
               )}
               {action.type === 'scroll' && (
@@ -178,7 +180,7 @@ export function RecorderTimelineItem({
             </div>
             <span
               className="rec-step-time"
-              title={`기록 시각: ${formatPreciseClock(action.timestamp)}`}
+              title={t(`기록 시각: ${recordedTime}`, `Recorded at ${recordedTime}`)}
             >
               +{formatElapsedTime(action.elapsedMs)}
             </span>
@@ -196,7 +198,7 @@ export function RecorderTimelineItem({
                       &ldquo;{action.text}&rdquo;
                     </span>
                   ) : (
-                    <span className="rec-muted-inline">(텍스트 없음)</span>
+                    <span className="rec-muted-inline">{t('(텍스트 없음)', '(no text)')}</span>
                   )}
                   <span
                     className="rec-coord-pill"
@@ -236,7 +238,7 @@ export function RecorderTimelineItem({
                       ) : isMasked ? (
                         <span
                           className="rec-masked-pill"
-                          title="비밀번호 필드가 마스킹되었습니다"
+                          title={t('비밀번호 필드가 마스킹되었습니다', 'Password value is masked')}
                         >
                           🔒 {displayValue}
                         </span>
@@ -247,7 +249,7 @@ export function RecorderTimelineItem({
                         >
                           {action.type === 'change' && action.selectedLabel
                             ? `${action.selectedLabel} (${displayValue})`
-                            : displayValue || '(빈 값)'}
+                            : displayValue || t('(빈 값)', '(empty)')}
                         </span>
                       )}
                     </div>
@@ -258,7 +260,7 @@ export function RecorderTimelineItem({
             {action.type === 'assertion' && (
               <>
                 <code className="rec-selector-line">{action.selector}</code>
-                <div className="rec-step-subline">{action.condition === 'visible' ? '요소가 표시되어야 함' : `표시할 문구 · ${action.expectedText}`}</div>
+                <div className="rec-step-subline">{action.condition === 'visible' ? t('요소가 표시되어야 함', 'Element must be visible') : t(`표시할 문구 · ${action.expectedText}`, `Expected visible text · ${action.expectedText}`)}</div>
               </>
             )}
 
@@ -290,7 +292,7 @@ export function RecorderTimelineItem({
                     X: {action.scrollX}, Y: {action.scrollY}
                   </span>
                   <span className="rec-muted-inline">
-                    ({action.isWindow ? '페이지 스크롤' : '컨테이너 스크롤'})
+                    ({action.isWindow ? t('페이지 스크롤', 'Page scroll') : t('컨테이너 스크롤', 'Container scroll')})
                   </span>
                 </div>
               </>
@@ -302,8 +304,8 @@ export function RecorderTimelineItem({
           type="button"
           className="rec-step-delete"
           onClick={onDelete}
-          aria-label={`Delete step #${stepNumber}`}
-          title="이 액션 단계 삭제"
+          aria-label={t(`${stepNumber}번 단계 삭제`, `Delete step #${stepNumber}`)}
+          title={t('이 액션 단계 삭제', 'Delete this step')}
         >
           ✕
         </button>
@@ -316,7 +318,7 @@ export function RecorderTimelineItem({
               replayStatus === 'error' ? 'is-error' : 'is-warn'
             }`}
           >
-            {replayResult.message}
+            {uiMessage(replayResult.message)}
           </div>
         )}
 
@@ -331,7 +333,7 @@ export function RecorderTimelineItem({
                 className="rec-mini-copy"
                 onClick={() => void handleCopySelector()}
               >
-                {copiedSelector ? '✓ 복사됨' : '복사'}
+                {copiedSelector ? t('✓ 복사됨', '✓ Copied') : t('복사', 'Copy')}
               </button>
             </div>
           )}
@@ -342,8 +344,8 @@ export function RecorderTimelineItem({
           </div>
 
           <div className="rec-detail-meta">
-            <span>시각: {formatPreciseClock(action.timestamp)}</span>
-            <span>경과: +{formatElapsedTime(action.elapsedMs)}</span>
+            <span>{t('시각: ', 'Time: ')}{recordedTime}</span>
+            <span>{t('경과: +', 'Elapsed: +')}{formatElapsedTime(action.elapsedMs)}</span>
             {action.type === 'click' && (
               <>
                 <span>
@@ -365,12 +367,12 @@ export function RecorderTimelineItem({
             {(action.type === 'input' || action.type === 'change') &&
               action.isPassword && (
                 <span>
-                  보안: {action.masked || maskPasswords ? '마스킹 적용' : '원본 기록됨'} (
-                  {action.valueLength}자)
+                  {t('보안: ', 'Password: ')}{action.masked || maskPasswords ? t('마스킹 적용', 'masked') : t('원본 기록됨', 'recorded in plain text')} (
+                  {action.valueLength}{t('자)', ' characters)')}
                 </span>
               )}
             {action.type === 'navigation' && action.fromUrl && (
-              <span>이전 URL: {action.fromUrl}</span>
+              <span>{t('이전 URL: ', 'Previous URL: ')}{action.fromUrl}</span>
             )}
           </div>
         </div>

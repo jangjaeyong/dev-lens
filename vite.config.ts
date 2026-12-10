@@ -58,6 +58,7 @@ export default defineConfig({
         background: fromRoot('./src/background/index.ts'),
       },
       output: {
+        manualChunks: { react: ['react', 'react-dom/client'] },
         entryFileNames: (chunkInfo) => {
           if (chunkInfo.name === 'background') {
             return 'background.js';
